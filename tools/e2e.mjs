@@ -79,7 +79,14 @@ while (Date.now() < stop) {
     await ph.ev(`document.querySelector('.foot .main').click()`)
   } else if (await touch()) { await snap(/refugio/.test(st.s) ? 'fundar' : /Bruma/.test(st.s) ? 'bruma' : 'construir'); await ph.ev(`document.querySelector('.actions .main')?.click()`) }
   else if (!(await ph.click('Tirar los dados') || await ph.click('Ir a construir') || await ph.click('Comprar carta') || await ph.click('Terminar turno')) && !reloaded && /Juega/.test(st.s) && seen.size >= 3) {
-    reloaded = true; await tv.shot('tv-partida'); await ph.click('Mesa'); await ph.shot('celular-mesa'); await ph.click('Costos'); await ph.shot('celular-costos')
+    reloaded = true; await tv.shot('tv-partida')
+    for (const [w, hh] of [[1920, 1080], [1440, 780], [1280, 720]]) {
+      await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(120)
+      const g = await tv.ev(`const u=document.querySelector('.plays .log').getBoundingClientRect(),v=[...document.querySelectorAll('.plays li')].map(x=>x.getBoundingClientRect()).filter(r=>r.left<u.right-1),b=document.querySelector('#pause').getBoundingClientRect();return {rows:v.length,cut:v.filter(r=>r.bottom>u.bottom+1).length,ok:b.bottom<=innerHeight}`)
+      if (g.rows < 2 || g.cut || !g.ok) errors.push(`Jugadas mal acomodadas en ${w}x${hh}: ${JSON.stringify(g)}`)
+      if (w === 1440) await tv.shot('tv-baja')
+    }
+    await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await ph.click('Mesa'); await ph.shot('celular-mesa'); await ph.click('Costos'); await ph.shot('celular-costos')
     if (await ph.ev(`return document.querySelectorAll('.sheet .cost').length`) !== 4 || await tv.ev(`return document.querySelectorAll('.costs .cost').length`) !== 4) errors.push('Faltan costos en pantalla')
     await ph.cdp('Page.reload'); await ph.until(`document.querySelector('.hand')`, 'mano tras recargar')
   }

@@ -54,11 +54,10 @@ function render() {
     mount(app, h('div', { class: 'table' }, h('div', { class: 'map' }, board.svg),
       h('aside', {},
         h('p', { class: 'status', role: 'status' }, !online ? 'Reconectando…' : over ? `¡Ganó ${view.players[view.winnerId].name}!` : view.paused ? 'Partida en pausa' : `${active.name} ${PHASE[view.phase]}`, view.dice.length > 0 && h('span', { class: 'dice' }, view.dice.map(d => h('i', {}, String(d))))),
-        view.players.map(p => h('div', { class: `player${p.id === view.activePlayerId ? ' active' : ''}` }, badge(p.id), h('div', {}, h('b', {}, p.name), h('small', {}, [plural(p.resourceCount, 'recurso', 'recursos'), plural(p.cardCount, 'carta', 'cartas'), plural(p.lookoutsPlayed, 'vigía', 'vigías')].join(' · ')),
-          h('small', {}, [p.isBot && 'Bot', !p.isBot && !p.connected && 'Desconectado', p.hasGreatCrossing && 'Gran travesía', p.hasCoastGuard && 'Guardia costera'].filter(Boolean).join(' · '))),
+        view.players.map(p => h('div', { class: `player${p.id === view.activePlayerId ? ' active' : ''}` }, badge(p.id), h('div', {}, h('p', { class: 'who' }, h('b', {}, p.name), h('small', {}, [p.isBot && 'Bot', !p.isBot && !p.connected && 'Desconectado', p.hasGreatCrossing && 'Gran travesía', p.hasCoastGuard && 'Guardia costera'].filter(Boolean).join(' · '))), h('small', {}, [plural(p.resourceCount, 'recurso', 'recursos'), plural(p.cardCount, 'carta', 'cartas'), plural(p.lookoutsPlayed, 'vigía', 'vigías')].join(' · '))),
           menu && !p.isBot ? btn('Ceder a un bot', act({ type: 'SEAT_TO_BOT', seat: p.id }), '', 'cede' + p.id) : h('strong', {}, String(p.publicPoints), h('small', {}, 'PV')))),
         view.offers.map(o => h('p', { class: 'offer' }, `${view.players[o.from].name} ofrece ${resText(o.give)} por ${resText(o.want)}${o.to != null ? ' a ' + view.players[o.to].name : ''}`)),
-        h('ul', { class: 'log' }, view.log.slice(-7).reverse().map(e => h('li', {}, logText(e, view.players)))),
+        h('section', { class: 'plays' }, h('h3', {}, 'Últimas jugadas'), h('ul', { class: 'log' }, view.log.slice(-12).reverse().map(e => h('li', {}, badge(e.actor), h('span', {}, logText(e, view.players)))))),
         h('section', { class: 'costs', 'aria-label': 'Costos' }, COSTS.map(c => h('div', { class: 'cost' }, pieceIcon(c.piece, view.activePlayerId), h('div', {}, h('b', {}, c.name), costIcons(c.cost))))),
         h('div', { class: 'btns' }, !over && btn(view.paused ? 'Reanudar' : 'Pausar', act({ type: view.paused ? 'RESUME' : 'PAUSE' }), view.paused ? 'main' : '', 'pause'), !over && btn(menu ? 'Listo' : 'Asientos', () => { menu = !menu; render() }, '', 'seats'), (over || view.paused) && btn('Menú', home, '', 'home')))))
   }
