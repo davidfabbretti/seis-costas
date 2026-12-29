@@ -6,9 +6,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const [base, code, out] = process.argv.slice(2), sleep = ms => new Promise(r => setTimeout(r, ms))
 const profile = mkdtempSync(join(tmpdir(), 'sc-')), port = Number(process.env.CDP_PORT ?? 19333)
+if (await fetch(`http://127.0.0.1:${port}/json/version`).then(() => true, () => false)) { console.error(`FALLA: el puerto ${port} ya lo usa otro Chrome; elegí otro con CDP_PORT`); process.exit(1) }
 const chrome = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' })
 const end = c => { chrome.once('exit', () => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }) } catch {} process.exit(c) }); chrome.kill() }
-setTimeout(() => { console.error('FALLA: se agotó el tiempo'); end(1) }, 90_000)
+process.on('exit', () => chrome.kill('SIGKILL')) // tampoco queda abierto si algo falla
+setTimeout(() => { console.error('FALLA: se agotó el tiempo'); end(1) }, 110_000)
 process.on('unhandledRejection', e => { console.error('FALLA:', e); end(1) })
 const errors = []
 async function page(url, width, height, mobile) {
@@ -20,7 +22,7 @@ async function page(url, width, height, mobile) {
     const m = JSON.parse(e.data)
     if (m.id) { wait.get(m.id)(m.result ?? m); wait.delete(m.id) }
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text)
-    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/favicon/.test(m.params.entry.url ?? '')) errors.push(m.params.entry.text)
+    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/favicon/.test(m.params.entry.url ?? '')) errors.push(`${m.params.entry.text} · ${m.params.entry.url} · en ${new URL(url).pathname}`)
   }
   const cdp = (method, params = {}) => new Promise(r => { wait.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })) })
   await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Page.enable')
@@ -37,15 +39,29 @@ async function page(url, width, height, mobile) {
 }
 const tv = await page(base + '/tv', 1920, 1080, false)
 await tv.until(`document.querySelector('#code')`, 'emparejar')
+// Bienvenida: el video corre, después aparece el menú con foco; una tecla lo saltea sin apretar nada.
+const hidden = `(getComputedStyle(document.querySelector('.join')).visibility==='hidden')`
+await tv.until(`document.querySelector('#scene video')?.currentTime>.5&&${hidden}`, 'video de bienvenida'); await tv.shot('tv-intro')
+await tv.until(`!${hidden}&&document.activeElement.id==='code'`, 'código después del video'); await sleep(1100); await tv.shot('tv-codigo')
+await tv.until(`!document.querySelector('#scene video')`, 'fin del video')
 await tv.ev(`document.querySelector('#code').value=${JSON.stringify(code)};document.querySelector('form').requestSubmit()`)
-await tv.until(`document.querySelector('#new')`, 'menú'); await tv.click('Partida nueva')
+await tv.until(`document.querySelector('#new')`, 'menú'); await tv.cdp('Page.reload'); await sleep(300)
+await tv.until(`document.querySelector('#new')&&document.querySelector('#scene video')&&${hidden}`, 'menú oculto durante el video')
+for (const type of ['keyDown', 'keyUp']) await tv.cdp('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined })
+await sleep(1200)
+if (!await tv.ev(`return document.activeElement.id==='new'&&!${hidden}`)) errors.push('La tecla no salteó el video o apretó un botón')
+for (const [w, hh] of [[1280, 720], [1920, 1080]]) {
+  await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-menu-' + w)
+  if (!await tv.ev(`return [...document.querySelectorAll('.join h1,.join p,.join button')].every(x=>{const r=x.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})`)) errors.push('El menú de la TV no entra en ' + w)
+}
+await tv.click('Partida nueva')
 await tv.until(`document.querySelector('.url')`, 'lobby')
 const url = await tv.ev(`return document.querySelector('.url').textContent`)
 const ph = await page(base + new URL(url).pathname, 390, 844, true)
 await ph.until(`document.querySelector('#name')`, 'entrar'); await ph.shot('celular-entrar')
 await ph.ev(`document.querySelector('#name').value='<b>Ana</b>';document.querySelector('form').requestSubmit()`)
 await ph.until(`document.querySelector('.hand')`, 'mano')
-await tv.shot('tv-lobby')
+await tv.shot('tv-lobby'); if (await tv.ev(`return document.body.matches('.welcome,.intro')||!!document.querySelector('#scene video')`)) errors.push('La bienvenida sigue puesta en la sala')
 for (const i of [1, 2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar'); await tv.click('Empezar')
 

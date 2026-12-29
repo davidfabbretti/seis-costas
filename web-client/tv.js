@@ -1,6 +1,7 @@
 import { COSTS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
 import { createBoard, badge, pieceIcon, costIcons, awards } from './board.js'
 import { play, replay } from './fx.js'
+import { welcome, leave } from './intro.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas-tv'
 let token = storage.get(KEY), game, link, view, last, online = false, menu = false
@@ -8,27 +9,30 @@ const board = createBoard('Tablero de la partida')
 const btn = (label, f, cls = '', id) => h('button', { class: cls, onclick: f, id }, label)
 const focus = () => app.querySelector('button.main, input, button')?.focus()
 
+document.body.addEventListener('intro-end', focus)
+
 function pair(error) {
+  welcome()
   const code = h('input', { id: 'code', autocomplete: 'off', required: true })
   mount(app, h('form', {
     class: 'join', onsubmit: async e => {
       e.preventDefault()
       try { token = (await api('/api/tv/pair', { code: code.value })).tvToken; storage.set(KEY, token); home() } catch (x) { pair(x.message) }
     },
-  }, h('h1', {}, 'Seis Costas'), h('label', { for: 'code' }, 'Código de emparejamiento del servidor'), code, h('p', { class: 'error', role: 'alert' }, error ?? ''), h('button', { class: 'main' }, 'Emparejar')))
+  }, h('header', {}, h('h1', {}, 'Seis Costas')), h('div', { class: 'ask' }, h('label', { for: 'code' }, 'Código de emparejamiento del servidor'), code, h('button', { class: 'main' }, 'Emparejar'), h('p', { class: 'error', role: 'alert' }, error ?? ''))))
   code.focus()
 }
 async function home() {
-  link?.close(); link = view = last = null; menu = false
+  link?.close(); link = view = last = null; menu = false; welcome()
   let games
   try { games = await api('/api/games', null, token) } catch (x) {
     if (x.status === 401) return pair()
-    mount(app, h('div', { class: 'join' }, h('p', {}, x.message), btn('Reintentar', home, 'main'))); return focus()
+    mount(app, h('div', { class: 'join' }, h('header', {}, h('h1', {}, 'Seis Costas'), h('p', {}, x.message)), h('div', { class: 'choices' }, btn('Reintentar', home, 'main')))); return focus()
   }
   const go = body => async () => { try { game = await api('/api/games', body, token); start() } catch (x) { toast(x.message) } }
-  mount(app, h('div', { class: 'join' }, h('h1', {}, 'Seis Costas'), h('p', {}, 'Cuatro familias de fareros, un archipiélago y la bruma'),
+  mount(app, h('div', { class: 'join' }, h('header', {}, h('h1', {}, 'Seis Costas'), h('p', {}, 'Cuatro familias de fareros, un archipiélago y la bruma')), h('div', { class: 'choices' },
     games.filter(g => !g.finished).slice(0, 3).map((g, i) => btn(`Reanudar: ${g.names.filter(Boolean).join(', ') || 'sala vacía'}`, go({ resume: g.gameId }), i ? '' : 'main')),
-    btn('Partida nueva', go({}), games.some(g => !g.finished) ? '' : 'main', 'new')))
+    btn('Partida nueva', go({}), games.some(g => !g.finished) ? '' : 'main', 'new'))))
   focus()
 }
 function start() {
@@ -43,6 +47,7 @@ const qr = () => s('svg', { viewBox: `-3 -3 ${game.qr.length + 6} ${game.qr.leng
 
 const PHASE = { SETUP_SHELTER: 'funda un refugio', SETUP_WALKWAY: 'tiende una pasarela', PRE_ROLL: 'va a tirar los dados', DISCARD: 'espera los descartes', MOVE_MIST: 'mueve la Bruma', STEAL: 'elige a quién robarle', TRADE: 'está intercambiando', BUILD: 'está construyendo' }
 function render() {
+  leave()
   const kept = document.activeElement?.id
   if (view.phase === 'LOBBY') {
     const ready = view.players.every(p => p.name)

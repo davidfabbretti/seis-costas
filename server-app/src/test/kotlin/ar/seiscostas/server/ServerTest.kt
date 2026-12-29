@@ -80,9 +80,22 @@ class ServerTest {
     }
 
     @Test fun `sirve los clientes web y nada más`() = server { c ->
-        for (p in listOf("/", "/tv", "/j/ABC234", "/assets/style.css", "/assets/common.js", "/assets/board.js", "/assets/phone.js", "/assets/tv.js", "/assets/fx.js"))
+        for (p in listOf("/", "/tv", "/j/ABC234", "/assets/style.css", "/assets/common.js", "/assets/board.js", "/assets/phone.js", "/assets/tv.js", "/assets/fx.js", "/assets/intro.js", "/assets/intro.mp4", "/assets/islas.jpg", "/assets/bruma.png"))
             assertEquals(HttpStatusCode.OK, c.get(p).status, p)
         for (p in listOf("/assets/logback.xml", "/assets/..%2Flogback.xml")) assertEquals(HttpStatusCode.NotFound, c.get(p).status, p)
+    }
+
+    @Test fun `el video se entrega por tramos, como piden Safari y las TV`() = server { c ->
+        val all = c.get("/assets/intro.mp4").readRawBytes()
+        suspend fun part(r: String) = c.get("/assets/intro.mp4") { header(HttpHeaders.Range, r) }
+        val r = part("bytes=0-1")
+        assertEquals(HttpStatusCode.PartialContent, r.status)
+        assertEquals("bytes 0-1/${all.size}", r.headers[HttpHeaders.ContentRange])
+        assertEquals(all.take(2), r.readRawBytes().toList())
+        assertEquals(all.drop(all.size - 5), part("bytes=${all.size - 5}-").readRawBytes().toList())
+        assertEquals(all.drop(all.size - 5), part("bytes=-5").readRawBytes().toList())
+        for (bad in listOf("bytes=${all.size}-", "bytes=5-2", "bytes=-0", "bytes=-", "bytes=0-1,4-5", "nada"))
+            assertEquals(HttpStatusCode.RequestedRangeNotSatisfiable, part(bad).status, bad)
     }
 
     @Test fun `limita los intentos de adivinar códigos`() = server { c ->

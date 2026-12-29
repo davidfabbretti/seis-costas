@@ -148,17 +148,34 @@ private val ASSETS = mapOf(
     "index.html" to ContentType.Text.Html, "tv.html" to ContentType.Text.Html, "style.css" to ContentType.Text.CSS,
     "common.js" to ContentType.Text.JavaScript, "board.js" to ContentType.Text.JavaScript,
     "phone.js" to ContentType.Text.JavaScript, "tv.js" to ContentType.Text.JavaScript, "fx.js" to ContentType.Text.JavaScript,
+    "intro.js" to ContentType.Text.JavaScript, "intro.mp4" to ContentType.Video.MP4, "islas.jpg" to ContentType.Image.JPEG,
+    "bruma.png" to ContentType.Image.PNG,
 )
 
 /** Solo se sirven los archivos de la lista. */
 private suspend fun ApplicationCall.asset(name: String) {
     val type = ASSETS[name] ?: return fail(HttpStatusCode.NotFound, "NOT_FOUND")
     val bytes = withContext(Dispatchers.IO) { Config::class.java.getResourceAsStream("/web/$name")!!.use { it.readBytes() } }
-    response.header(HttpHeaders.CacheControl, "no-cache")
+    val media = !type.match(ContentType.Text.Any)
+    response.header(HttpHeaders.CacheControl, if (media) "public, max-age=86400" else "no-cache")
     response.header("Content-Security-Policy", "default-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'")
     response.header("X-Content-Type-Options", "nosniff")
     response.header("Referrer-Policy", "no-referrer")
-    respondBytes(bytes, type.withCharset(Charsets.UTF_8))
+    if (!media) return respondBytes(bytes, type.withCharset(Charsets.UTF_8))
+    // Safari y muchas TV solo reproducen video si el servidor responde por tramos.
+    response.header(HttpHeaders.AcceptRanges, "bytes")
+    val asked = request.header(HttpHeaders.Range) ?: return respondBytes(bytes, type)
+    val part = rangeOf(asked, bytes.size)
+    response.header(HttpHeaders.ContentRange, "bytes ${part?.let { "${it.first}-${it.last}" } ?: "*"}/${bytes.size}")
+    if (part == null) respond(HttpStatusCode.RequestedRangeNotSatisfiable) else respondBytes(bytes.copyOfRange(part.first, part.last + 1), type, HttpStatusCode.PartialContent)
+}
+
+/** Un solo tramo de una cabecera Range (`bytes=a-b`, `bytes=a-` o `bytes=-n`), o nulo si no se puede cumplir. */
+internal fun rangeOf(header: String, size: Int): IntRange? {
+    val (a, b) = Regex("""bytes=(\d{0,18})-(\d{0,18})""").matchEntire(header.trim())?.destructured ?: return null
+    val from = if (a.isEmpty()) size - (b.toLongOrNull() ?: return null).coerceAtMost(size.toLong()) else a.toLong()
+    val to = if (a.isEmpty() || b.isEmpty()) size - 1L else b.toLong().coerceAtMost(size - 1L)
+    return if (from in 0..to) from.toInt()..to.toInt() else null
 }
 
 private fun decode(f: Frame.Text): ClientMessage? =
