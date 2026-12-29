@@ -35,6 +35,17 @@ class TvTokens(dir: Path) {
     @Synchronized fun isValid(token: String) = Secrets.hash(token) in hashes
 }
 
+private val INTERNAL = Regex("(10|127)\\..*|192\\.168\\..*|172\\.(1[6-9]|2\\d|3[01])\\..*|::1|f[cd].*", RegexOption.IGNORE_CASE)
+
+/**
+ * Dirección de la persona según X-Forwarded-For. Cada proxy agrega su tramo al final y los primeros los puede inventar
+ * el cliente, así que se lee de atrás para adelante salteando los proxies propios, que tienen direcciones internas.
+ */
+fun clientOf(forwardedFor: List<String>): String? {
+    val hops = forwardedFor.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
+    return hops.lastOrNull { !INTERNAL.matches(it) } ?: hops.lastOrNull()
+}
+
 /** Limita intentos fallidos por dirección. */
 class Attempts(private val max: Int = 10, private val windowMs: Long = 60_000, private val clock: () -> Long) {
     private val failures = HashMap<String, MutableList<Long>>()

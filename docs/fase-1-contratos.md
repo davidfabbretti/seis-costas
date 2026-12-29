@@ -156,7 +156,7 @@ Del servidor al cliente:
 |---|---|
 | `PUBLIC_URL` | Dirección que usan la TV y el QR. Con `https://`, los clientes usan `wss://` |
 | `TV_PAIRING_CODE` | Código para emparejar la TV. Con `https://` es obligatorio y de 10 caracteres o más |
-| `TRUST_PROXY` | `true` solo si hay un proxy delante y el puerto no está publicado: el límite de intentos usa la última dirección de `X-Forwarded-For` |
+| `TRUST_PROXY` | `true` solo si hay un proxy delante y el puerto no está publicado: el límite de intentos usa la última dirección pública de `X-Forwarded-For` |
 
 Una sola instancia por volumen: la partida activa vive en memoria. Despliegue: `docs/despliegue.md`.
 

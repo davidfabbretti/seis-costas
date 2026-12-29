@@ -7,22 +7,63 @@
 
 Conviene reservar la IP de la PC en el router: si cambia, hay que actualizar `PUBLIC_URL`.
 
-## En internet (Coolify)
-Hace falta un dominio que apunte al servidor y que Coolify tenga acceso al repositorio.
+## En internet (Coolify, servidor condor3910)
+Dominio de ejemplo: `seiscostas.aplicativos.com.ar`. Si se usa otro, reemplazarlo en todos los pasos.
 
-1. Crear una aplicación desde el repositorio con el tipo de build **Docker Compose** y el archivo `/compose.coolify.yaml`.
-2. Asignar el dominio al servicio `seis-costas` indicando el puerto interno: `https://juego.ejemplo.com:8080`. Los usuarios entran sin el puerto.
-3. Cargar las variables:
-   - `PUBLIC_URL=https://juego.ejemplo.com` (sin puerto)
-   - `TV_PAIRING_CODE`: 10 caracteres o más, difícil de adivinar. Con `https://`, el servidor no arranca con uno más corto.
-4. Desplegar y abrir `https://juego.ejemplo.com/tv`.
+```
+TV y celulares ──https/wss──▶ Nginx VM 100 (10.10.0.10, TLS con Certbot)
+               ──http/ws────▶ Traefik de Coolify VM 102 (10.10.0.30:80, elige por dominio)
+               ──http/ws────▶ contenedor seis-costas (:8080)
+```
 
-A tener en cuenta:
+### 1. DNS
+Registro **A**, nombre `seiscostas`, a la IP pública del servidor. En Cloudflare, **DNS only** (nube gris).
+Comprobar: `dig +short seiscostas.aplicativos.com.ar`.
+
+### 2. Repositorio
+La GitHub App de Coolify tiene que tener acceso al repositorio: GitHub → *Settings → Applications → (app de Coolify) → Configure → Repository access*.
+
+### 3. Aplicación en Coolify
+1. *+ Add Resource → Application → Private Repository (with GitHub App)*:
+   - **Branch:** `main` · **Build Pack:** `Docker Compose` · **Base Directory:** `/`
+   - **Docker Compose Location:** `/compose.coolify.yaml`
+2. *Domains*, servicio `seis-costas`: `http://seiscostas.aplicativos.com.ar:8080`. Va con **http**, porque el certificado lo pone Nginx; `:8080` es el puerto del contenedor y no se escribe en el navegador. Sin `www` y sin redirección a https.
+3. *Environment Variables*:
+   ```
+   PUBLIC_URL=https://seiscostas.aplicativos.com.ar
+   TV_PAIRING_CODE=<10 caracteres o más>
+   ```
+   `PUBLIC_URL` sí va con **https** y sin puerto. Para generar el código: `openssl rand -hex 6`. Se escribe una sola vez en cada TV.
+4. **Auto Deploy: desactivado.** Cada despliegue corta la partida unos segundos y la deja en pausa; conviene elegir cuándo.
+5. *Deploy*. La primera vez tarda varios minutos. Tiene que quedar *healthy*.
+
+No hace falta base de datos ni *Connect To Predefined Network*.
+
+### 4. Nginx (VM 100)
+Copiar `deploy/nginx.conf` a `/etc/nginx/sites-available/seis-costas`. A diferencia de los otros sitios del servidor, este necesita el bloque `/ws`: sin él, la página abre pero queda en "Reconectando…".
+
+```bash
+sudo ln -s /etc/nginx/sites-available/seis-costas /etc/nginx/sites-enabled/
+sudo nginx -t && sudo nginx -s reload
+sudo certbot --nginx -d seiscostas.aplicativos.com.ar
+```
+
+### 5. Verificar
+```bash
+curl -s https://seiscostas.aplicativos.com.ar/health     # ok
+curl -s -o /dev/null -w '%{http_code}\n' --http1.1 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+  -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: c2Vpcy1jb3N0YXMtMTIzNA==' -m 3 https://seiscostas.aplicativos.com.ar/ws     # 101
+```
+
+Después, poner a propósito un código equivocado en `/tv` y mirar *Logs* en Coolify:
+- `Código equivocado desde <tu IP pública>`: está bien.
+- `… desde 10.10.0.10` (o cualquier dirección interna): Traefik no confía en Nginx y todos comparten el límite de 10 intentos por minuto, así que un extraño podría impedir que alguien entre. El juego funciona igual. Se corrige en *Servers → Proxy → Configuration*, agregando al `command` de Traefik `- '--entrypoints.http.forwardedHeaders.trustedIPs=10.10.0.10/32'` y reiniciando el proxy, lo que **corta unos segundos todos los sitios del servidor**.
+
+### A tener en cuenta
 - **Una sola instancia.** La partida activa vive en memoria; dos copias sobre el mismo volumen se pisarían.
 - **No publicar el puerto 8080.** Con `TRUST_PROXY=true` se confía en la dirección que informa el proxy; entrando directo se podría falsear.
-- **Si hay otro proxy delante** (por ejemplo, Cloudflare), el límite de intentos de códigos cuenta por la dirección de ese proxy y lo comparten varios usuarios.
-- **Un redespliegue corta la partida** unos segundos: vuelve en pausa y se reanuda desde la TV.
-- **Copia de respaldo:** las partidas están en el volumen `partidas`, en `/data/games`.
+- **Las partidas** están en el volumen `partidas` (`/data/games`), fuera de los backups de bases de Coolify. No se pierden al redesplegar.
+- **La partida de casa y la de internet son distintas.** Cada servidor tiene las suyas.
 
 ## Pruebas
 | Comando | Qué prueba |
@@ -31,6 +72,6 @@ A tener en cuenta:
 | `node tools/mesa.mjs <url> <código>` | Cuatro celulares y dos TV a la vez, con cortes y comandos repetidos |
 | `node tools/smoke.mjs <url> <código> [contenedor]` | Partida completa; con contenedor, lo mata y reanuda |
 | `node tools/e2e.mjs <url> <código> <carpeta>` | Pantallas de TV y celular en Chrome |
-| `tools/nube.sh` | Despliegue de la nube en esta PC, con HTTPS y WSS |
+| `tools/nube.sh` | Despliegue de la nube en esta PC: Nginx → Traefik → contenedor, con HTTPS y WSS |
 
 `mesa`, `smoke` y `e2e` abren una partida nueva y dejan en segundo plano la que esté activa: no correrlos contra el servidor donde se está jugando.

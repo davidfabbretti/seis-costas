@@ -68,11 +68,9 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
 
     /** Ejecuta [check] con límite de intentos errados. */
     suspend fun ApplicationCall.guess(check: () -> Boolean): Boolean {
-        // El último tramo es el que agrega el proxy; los anteriores los puede inventar el cliente.
-        val forwarded = if (cfg.trustProxy) request.headers.getAll("X-Forwarded-For")?.last()?.substringAfterLast(',')?.trim() else null
-        val who = forwarded?.takeIf { it.isNotEmpty() } ?: request.local.remoteHost
+        val who = (if (cfg.trustProxy) clientOf(request.headers.getAll("X-Forwarded-For").orEmpty()) else null) ?: request.local.remoteHost
         if (attempts.blocked(who)) { fail(HttpStatusCode.TooManyRequests, "TOO_MANY_ATTEMPTS"); return false }
-        if (!check()) { attempts.fail(who); fail(HttpStatusCode.Forbidden, "BAD_CODE"); return false }
+        if (!check()) { attempts.fail(who); application.log.info("Código equivocado desde {}", who.filter { it.isLetterOrDigit() || it in ".:" }.take(45)); fail(HttpStatusCode.Forbidden, "BAD_CODE"); return false }
         return true
     }
 

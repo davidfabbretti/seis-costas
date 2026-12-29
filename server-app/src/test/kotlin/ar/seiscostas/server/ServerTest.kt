@@ -99,6 +99,11 @@ class ServerTest {
             assertEquals(HttpStatusCode.TooManyRequests, c.guess("1.1.1.1", "FARO22"))
             assertEquals(HttpStatusCode.OK, c.guess("2.2.2.2", "FARO22"))
         }
+        server(cfg.copy(trustProxy = true)) { c -> // Nginx → Traefik: los tramos internos no son la persona
+            repeat(10) { c.guess("9.9.9.$it, 1.1.1.1, 10.10.0.10", "NO") }
+            assertEquals(HttpStatusCode.TooManyRequests, c.guess("1.1.1.1, 10.10.0.10", "FARO22"))
+            assertEquals(HttpStatusCode.OK, c.guess("2.2.2.2, 10.10.0.10", "FARO22"))
+        }
         server { c ->
             repeat(10) { c.guess("1.1.1.$it", "NO") }
             assertEquals(HttpStatusCode.TooManyRequests, c.guess("2.2.2.2", "FARO22"))
