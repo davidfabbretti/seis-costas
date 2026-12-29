@@ -1,9 +1,10 @@
 import { RES, KINDS, CARDS, COSTS, h, mount, plural, toast, api, storage, connect, logText, resText } from './common.js'
-import { createBoard, resIcon, badge, pieceIcon, costIcons } from './board.js'
+import { createBoard, resIcon, badge, pieceIcon, costIcons, awardIcon, awards } from './board.js'
+import { play, replay } from './fx.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas'
 const urlCode = location.pathname.match(/^\/j\/([^/]+)/)?.[1]?.toUpperCase() ?? ''
-let me = storage.get(KEY), link, view, online = false, selected = null, sheet = null, draft = {}, turnSeen
+let me = storage.get(KEY), link, view, last, online = false, selected = null, sheet = null, draft = {}, turnSeen
 const board = createBoard('Tablero de la partida')
 
 function joinScreen(error) {
@@ -24,12 +25,12 @@ function joinScreen(error) {
     h('label', { for: 'name' }, 'Tu nombre'), name, msg, h('button', { class: 'main' }, 'Entrar')))
 }
 function start() {
-  link?.close(); view = null
+  link?.close(); view = last = null
   mount(app, h('p', { class: 'center' }, 'Conectando…'))
   link = connect({
     ...me, role: 'PLAYER', token: me.playerToken,
-    onState: v => { view = v; online = true; render() },
-    onStatus: ok => { online = ok; if (view) render() },
+    onState: v => { const prev = last; view = last = v; online = true; render(); play(prev, v) },
+    onStatus: ok => { online = ok; if (!ok) last = null; if (view) render() },
     onFatal: code => {
       if (code === 4409) mount(app, h('div', { class: 'center' }, h('p', {}, 'Abriste la partida en otra pestaña o dispositivo.'), h('button', { class: 'main', onclick: start }, 'Usar este')))
       else { storage.del(KEY); me = null; joinScreen('Tu lugar en esa partida ya no existe.') }
@@ -122,8 +123,8 @@ function sheetContent() {
     return [CARDS[c.kind][0], true, h('p', {}, CARDS[c.kind][1]), stepper('take', k => n < 2 ? p.bank[k] ?? 0 : 0),
       h('button', { class: 'main', disabled: n !== 2, onclick: () => act({ type: 'PLAY_CARD', cardId: c.id, resources: draft.take }) }, 'Tomar')]
   }
-  if (sheet === 'table') return ['La mesa', true, p.players.map(x => h('div', { class: 'row' }, badge(x.id), h('span', {}, x.name, x.isBot && ' · bot', !x.isBot && !x.connected && ' · desconectado'),
-    h('small', {}, [x.publicPoints + ' PV', plural(x.resourceCount, 'recurso', 'recursos'), plural(x.cardCount, 'carta', 'cartas'), plural(x.lookoutsPlayed, 'vigía', 'vigías')].join(' · '), x.hasGreatCrossing && ' · Gran travesía', x.hasCoastGuard && ' · Guardia costera'))),
+  if (sheet === 'table') return ['La mesa', true, h('div', { class: 'awards' }, awards(p.players)), p.players.map(x => h('div', { class: 'row' }, badge(x.id), h('div', { class: 'seat' }, x.name, x.isBot && ' · bot', !x.isBot && !x.connected && ' · desconectado',
+    h('small', {}, [plural(x.resourceCount, 'recurso', 'recursos'), plural(x.cardCount, 'carta', 'cartas'), plural(x.lookoutsPlayed, 'vigía', 'vigías'), `travesía ${x.crossingLength}`].join(' · '))), h('small', {}, x.publicPoints + ' PV'))),
     h('h3', {}, 'Últimos sucesos'), h('ul', { class: 'log' }, p.log.slice(-12).reverse().map(e => h('li', {}, logText(e, p.players))))]
   if (sheet === 'costs') return ['Costos', true, COSTS.map(c => {
     const lack = Object.fromEntries(Object.entries(c.cost).map(([k, n]) => [k, n - has(k)]).filter(x => x[1] > 0)), ok = !sum(lack)
@@ -148,14 +149,14 @@ function render() {
   const scroll = app.querySelector('.sheet')?.scrollTop ?? 0
 
   mount(app, 
-    h('header', {}, badge(view.playerId), h('b', { class: 'name' }, self.name), h('span', { class: 'pv' }, `${view.totalPoints} PV`), p.dice.length > 0 && h('span', { class: 'dice', 'aria-label': `Dados: ${p.dice.join(' y ')}` }, p.dice.map(d => h('i', {}, String(d))))),
+    h('header', {}, badge(view.playerId), h('b', { class: 'name' }, self.name), self.hasGreatCrossing && awardIcon('GREAT_CROSSING'), self.hasCoastGuard && awardIcon('COAST_GUARD'), h('span', { class: 'pv' }, `${view.totalPoints} PV`), p.dice.length > 0 && h('span', { class: 'dice', 'aria-label': `Dados: ${p.dice.join(' y ')}` }, p.dice.map(d => h('i', {}, String(d))))),
     h('p', { class: `status${p.activePlayerId === view.playerId && online && !p.paused && p.phase !== 'LOBBY' ? ' mine' : ''}`, role: 'status' }, status(opts), p.remainingMs != null && view.mustDiscard > 0 && ` (${Math.ceil(p.remainingMs / 1000)} s)`),
     h('div', { class: 'map' }, board.svg),
     online && !p.paused && offers.map(o => o.from === view.playerId
       ? h('div', { class: 'offer' }, h('p', {}, `Ofrecés ${resText(o.give)} por ${resText(o.want)}. Rechazos: ${o.rejectedBy.length}.`), h('div', { class: 'btns' }, btn('Cancelar oferta', { type: 'OFFER_CANCEL', offerId: o.id })))
       : h('div', { class: 'offer' }, h('p', {}, h('b', {}, p.players[o.from].name), ' te propone'), h('div', { class: 'deal' }, h('span', {}, 'Recibís', chips(o.give)), h('span', {}, 'Entregás', chips(o.want))),
         h('div', { class: 'btns' }, h('button', { class: 'main', disabled: !Object.entries(o.want).every(([k, n]) => (view.hand[k] ?? 0) >= n), onclick: () => act({ type: 'OFFER_ACCEPT', offerId: o.id }) }, 'Aceptar'), btn('Rechazar', { type: 'OFFER_REJECT', offerId: o.id })))),
-    h('div', { class: 'hand', 'aria-label': 'Tus recursos' }, KINDS.map(k => h('div', { class: view.hand[k] ? '' : 'none', vars: { '--c': RES[k].c } }, resIcon(k), h('b', {}, String(view.hand[k] ?? 0)), h('small', {}, RES[k].name)))),
+    h('div', { class: 'hand', 'aria-label': 'Tus recursos' }, KINDS.map(k => h('div', { class: view.hand[k] ? '' : 'none', 'data-r': k, vars: { '--c': RES[k].c } }, resIcon(k), h('b', {}, String(view.hand[k] ?? 0)), h('small', {}, RES[k].name)))),
     h('div', { class: 'btns actions' },
       selected && btn(selected.label, selected.action, 'main'),
       l.roll && btn('Tirar los dados', { type: 'ROLL' }, 'main'),
@@ -166,6 +167,7 @@ function render() {
     content && h('div', { class: 'veil', onclick: e => { if (content[1] && e.target === e.currentTarget) open(null) } }, h('section', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': content[0] },
       h('h2', {}, content[0], content[1] && h('button', { class: 'close', 'aria-label': 'Cerrar', onclick: () => open(null) }, '×')), content.slice(2))))
   const sh = app.querySelector('.sheet'); if (sh) sh.scrollTop = scroll
+  replay()
 }
 
 if (me && (!urlCode || me.joinCode === urlCode)) start(); else joinScreen()

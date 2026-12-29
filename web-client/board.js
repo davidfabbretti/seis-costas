@@ -1,4 +1,4 @@
-import { RES, COLORS, s } from './common.js'
+import { RES, COLORS, h, s, plural } from './common.js'
 const U = 100, INK = '#12303D', DARK = '#0A1E28'
 const SYM = {
   REED: ['M-10,16Q-8,-4 -14,-16M0,16V-20M10,16Q8,-2 15,-13', 'M0,-20v9M-14,-16l2,8M15,-13l-3,8'],
@@ -45,6 +45,19 @@ function walkway(a, b, p) {
 export const pieceIcon = (piece, p) => s('svg', { viewBox: '-52 -48 104 74', class: 'piece', 'aria-hidden': 'true' },
   piece === 'WALKWAY' ? walkway({ x: -75, y: -8 }, { x: 75, y: -8 }, p) : piece === 'SHELTER' ? s('g', { transform: 'translate(0,-6) scale(1.4)' }, shelter(0, 0, p)) : piece === 'LIGHTHOUSE' ? lighthouse(0, 3, p)
     : s('g', { transform: 'translate(0,-10) rotate(-8)' }, s('rect', { x: -22, y: -31, width: 44, height: 62, rx: 8, fill: COLORS[p], stroke: DARK, 'stroke-width': 4 }), s('path', { d: 'M-12,8q6,-7 12,0t12,0M-12,-6q6,-7 12,0t12,0', fill: 'none', stroke: INK, 'stroke-width': 4, 'stroke-linecap': 'round' })))
+const PIPS = { 1: [0], 2: [-1, 1], 3: [-1, 0, 1], 4: [-1, 1, -2, 2], 5: [-1, 1, -2, 2, 0], 6: [-1, 1, -2, 2, -3, 3] }
+const PIP = { 0: [0, 0], '-1': [-13, -13], 1: [13, 13], '-2': [13, -13], 2: [-13, 13], '-3': [-13, 0], 3: [13, 0] }
+export const dieFace = n => s('svg', { viewBox: '-28 -28 56 56' }, s('rect', { x: -25, y: -25, width: 50, height: 50, rx: 13, fill: '#FFF9EA', stroke: DARK, 'stroke-width': 3 }),
+  PIPS[n].map(i => s('circle', { cx: PIP[i][0], cy: PIP[i][1], r: 5.2, fill: INK })))
+const AWARD = { GREAT_CROSSING: ['M-14,7Q0,-11 14,7', 'M-14,7v5M-5,-1v11M5,-1v11M14,7v5'], COAST_GUARD: ['M-14,8L9,-8', 'M9,-13L15,-4M-2,3L2,13M-2,3L-8,13'], MIST: ['M1,1C6,-4 -4,-9 -8,-3C-14,8 3,15 12,7C22,-4 10,-19 -4,-16'] }
+export const awardIcon = k => s('svg', { viewBox: '-26 -26 52 52', class: 'medal', 'aria-hidden': 'true' }, s('circle', { r: 23, fill: k === 'MIST' ? '#DCE8F2' : '#FFD884', stroke: DARK, 'stroke-width': 3 }),
+  AWARD[k].map((d, i) => s('path', { d, fill: 'none', stroke: INK, 'stroke-width': i ? 3 : 5, 'stroke-linecap': 'round' })))
+/** Los dos logros: quién los tiene o cómo se consiguen (V1, V2 y X12). */
+export const awards = players => [['GREAT_CROSSING', 'Gran travesía', 'hasGreatCrossing', '5 pasarelas seguidas', o => `${plural(o.crossingLength, 'pasarela', 'pasarelas')}`],
+  ['COAST_GUARD', 'Guardia costera', 'hasCoastGuard', 'Primero con 3 Vigías', () => 'hasta el final']].map(([k, name, has, rule, note]) => {
+  const o = players.find(p => p[has])
+  return h('div', { class: `award${o ? ' won' : ''}`, 'data-a': k, vars: o && { '--p': COLORS[o.id] } }, awardIcon(k), h('div', {}, h('b', {}, name), h('small', {}, o ? `${o.name} · ${note(o)}` : rule), h('small', { class: 'worth' }, o ? '+2 PV' : 'Libre · 2 PV')))
+})
 /** Un ícono por unidad, para leer el costo de un vistazo. */
 export const costIcons = cost => s2h('span', 'units', Object.entries(cost).flatMap(([r, n]) => Array.from({ length: n }, () => {
   const e = s2h('span', 'unit', [resIcon(r)]); e.style.setProperty('--c', RES[r].c); return e
@@ -85,7 +98,7 @@ export function createBoard(label) {
           }),
           ...H.map((x, i) => {
             const c = x.resource ? RES[x.resource] : { c: '#C9A66B', d: '#9C7C47' }
-            return s('g', {},
+            return s('g', { 'data-k': 'h' + x.id },
               s('path', { d: 'M' + [0, 1, 2, 3, 4, 5].map(k => `${x.x + U * Math.cos(k * Math.PI / 3)},${x.y + U * Math.sin(k * Math.PI / 3)}`).join('L') + 'Z', fill: '#113747', stroke: '#3C7285', 'stroke-width': 2.5, 'stroke-dasharray': '3 7' }),
               s('path', { d: blob(x.x, x.y, 1, i), fill: c.d }), s('path', { d: blob(x.x, x.y, .88, i), fill: c.c }),
               x.resource && s('path', { d: blob(x.x, x.y, .88, i), fill: `url(#t${x.resource})`, opacity: .3 }),
@@ -98,10 +111,10 @@ export function createBoard(label) {
       svg.classList.toggle('picking', targets.length > 0)
       const m = H[b.mistHexId]
       live.replaceChildren(
-        s('g', { transform: `translate(${m.x},${m.y})` }, s('circle', { r: 68, fill: '#DCE8F2', opacity: .5 }),
-          s('path', { transform: m.number ? 'translate(0,-36) scale(.62)' : '', d: 'M4,2C14,-8 -6,-20 -16,-6C-30,16 6,34 26,16C50,-8 22,-46 -10,-42C-44,-36 -52,8 -34,32', fill: 'none', stroke: '#F7FBFF', 'stroke-width': 9, 'stroke-linecap': 'round' }), m.number && buoy(0, 21, m.number)),
-        ...b.edges.filter(e => e.owner != null).map(e => walkway(V[e.a], V[e.b], e.owner)),
-        ...V.filter(v => v.building).sort((a, c) => a.y - c.y).map(v => (v.building === 'SHELTER' ? shelter : lighthouse)(v.x, v.y, v.owner)),
+        s('g', { 'data-k': 'mist' }, s('g', { transform: `translate(${m.x},${m.y})` }, s('circle', { r: 68, fill: '#DCE8F2', opacity: .5 }),
+          s('path', { transform: m.number ? 'translate(0,-36) scale(.62)' : '', d: 'M4,2C14,-8 -6,-20 -16,-6C-30,16 6,34 26,16C50,-8 22,-46 -10,-42C-44,-36 -52,8 -34,32', fill: 'none', stroke: '#F7FBFF', 'stroke-width': 9, 'stroke-linecap': 'round' }), m.number && buoy(0, 21, m.number))),
+        ...b.edges.filter(e => e.owner != null).map(e => s('g', { 'data-k': 'e' + e.id }, walkway(V[e.a], V[e.b], e.owner))),
+        ...V.filter(v => v.building).sort((a, c) => a.y - c.y).map(v => s('g', { 'data-k': 'v' + v.id }, (v.building === 'SHELTER' ? shelter : lighthouse)(v.x, v.y, v.owner))),
         ...targets.map(t => {
           const on = selected && selected.at === t.at && selected.id === t.id
           return s('circle', { cx: t.x, cy: t.y, r: t.at === 'hex' ? 72 : t.at === 'edge' ? 13 : 19, class: `target ${t.at}${on ? ' on' : ''}` })

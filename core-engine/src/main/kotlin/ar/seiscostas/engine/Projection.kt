@@ -34,6 +34,7 @@ private fun GameState.view(info: SessionInfo, viewer: PlayerId?): PublicTvState 
             id = it.id, name = it.name, color = COLORS[it.id], connected = it.id in info.connected, isBot = it.id in info.bots,
             resourceCount = it.hand.total, cardCount = it.cards.size, lookoutsPlayed = it.lookoutsPlayed,
             publicPoints = publicPoints(it.id), hasGreatCrossing = crossingOwner == it.id, hasCoastGuard = guardOwner == it.id,
+            crossingLength = crossingLength(it.id),
         )
     },
 )

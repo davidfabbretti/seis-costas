@@ -52,4 +52,18 @@ nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; padding-
  .tv .status { display: flex; align-items: center; font-size: 1.3em; font-weight: 750; min-height: 2.4rem; }
 .player { display: flex; align-items: center; gap: .8em; background: var(--deep); border: 3px solid transparent; border-radius: 14px; padding: .4em .8em; } .player.active { border-color: var(--amber); } .player strong { margin-left: auto; font-size: 1.7em; text-align: center; line-height: 1; } .player strong small { font-size: .4em; } .player button { margin-left: auto; }
 .lobby { height: 100%; display: grid; grid-template-columns: auto 1fr; gap: 5vw; align-items: center; } .lobby > div { display: grid; gap: 1.2vh; justify-items: start; } .lobby h1 { font-size: 4em; } .qr { width: 56vh; height: 56vh; border-radius: 12px; } .url { font-weight: 700; color: var(--amber); }
+/* Animaciones: ver fx.js. La capa no recibe toques y queda debajo de las ventanas abiertas. */
+#fx { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 4; } #fx > * { position: absolute; left: 0; top: 0; }
+.board [data-k] { transform-box: fill-box; transform-origin: center; }
+.fly { width: 2.6em; height: 2.6em; display: grid; place-items: center; background: var(--c); color: var(--ink); border-radius: .7em; } .fly .piece { width: 5em; height: 4em; }
+.tile { display: grid; place-items: center; width: 2.6em; height: 2.6em; background: var(--c); color: var(--ink); border-radius: .7em; }
+.plus { font-size: 2em; font-weight: 850; color: var(--amber); text-shadow: 0 0 4px var(--sea), 0 0 4px var(--sea), 0 2px 6px #000; } .plus.minus { color: #FFB3A3; }
+.roll { display: flex; align-items: center; gap: .9em; transform: translate(-50%, -50%); } .die { width: 4.6em; height: 4.6em; } .roll > b { font-size: 2.4em; line-height: 1; min-width: 1.7em; padding: .3em; text-align: center; background: var(--amber); color: var(--ink); border-radius: .4em; }
+.banner { display: flex; align-items: center; gap: .7em; width: max-content; max-width: 92vw; padding: .6em 1.1em; background: var(--sea); border: 4px solid var(--c); border-radius: 1em; } .banner b { display: block; font-size: 1.35em; line-height: 1.15; } .banner.big { font-size: 1.25em; } .banner .badge { width: 2.6em; height: 2.6em; }
+.bit { width: 12px; height: 18px; background: var(--c); border-radius: 3px; }
+.medal { width: 2.6em; height: 2.6em; flex: none; } header .medal { width: 1.7rem; height: 1.7rem; }
+.award { display: flex; align-items: center; gap: .5em; background: var(--deep); border: 3px solid var(--line); border-radius: 14px; padding: .4em .6em; } .award.won { border-color: var(--p); } .award small { display: block; line-height: 1.2; } .award:not(.won) .medal { opacity: .55; } .award.won .worth { color: var(--amber); font-weight: 750; }
+.tv .dice { transform-origin: right; } .seat small { display: block; }
+.awards { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.tv .map { position: relative; } .tv .award { position: absolute; top: 0; left: 0; font-size: .85em; max-width: 13em; } .tv .award[data-a="COAST_GUARD"] { left: auto; right: 0; }
 @media (prefers-reduced-motion: reduce) { #toast { transition: none; } }

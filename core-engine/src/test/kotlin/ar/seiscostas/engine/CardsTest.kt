@@ -12,14 +12,14 @@ class CardsTest {
         assertFalse(g.ok(0, EndTurn).cardPlayed)
     }
 
-    @Test fun `D3 V2 Vigía y Guardia costera`() {
+    @Test fun `D3 V2 X12 Vigía y Guardia costera, que no cambia de dueño`() {
         fun GameState.lookouts(p: Int, n: Int) = copy(players = players.map { if (it.id == p) it.copy(lookoutsPlayed = n) else it })
         val g = game().cards(0, CardKind.LOOKOUT).hand(1, res(R to 9))
         val a = g.ok(0, PlayCard(100))
         assertEquals(listOf(Phase.MOVE_MIST, 1, null, emptyMap<Int, Int>()), listOf(a.phase, a.players[0].lookoutsPlayed, a.guardOwner, a.pendingDiscards))
         assertEquals(0, g.lookouts(0, 2).ok(0, PlayCard(100)).guardOwner)
         assertEquals(1, g.lookouts(0, 2).lookouts(1, 3).copy(guardOwner = 1).ok(0, PlayCard(100)).guardOwner)
-        assertEquals(0, g.lookouts(0, 3).lookouts(1, 3).copy(guardOwner = 1).ok(0, PlayCard(100)).guardOwner)
+        assertEquals(1, g.lookouts(0, 3).lookouts(1, 3).copy(guardOwner = 1).ok(0, PlayCard(100)).guardOwner)
     }
 
     @Test fun `D4 X3 Naufragio y Tributo`() {

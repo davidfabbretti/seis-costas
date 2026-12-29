@@ -122,7 +122,7 @@ Del servidor al cliente:
 - Se revalidan ambas manos al aceptar. Si falta algo, el motivo se informa solo al dueño de esa mano.
 
 ## 7. Vistas
-**`PublicTvState`**: `rev`, `phase`, `paused`, `turn`, `activePlayerId`, `dice`, `board`, `bank`, `deckCount`, `offers`, `log`, `remainingMs` (plazo restante al emitir), `winnerId` y `players[]` con `name`, `color`, `connected`, `isBot`, `resourceCount`, `cardCount`, `lookoutsPlayed`, `publicPoints`, `hasGreatCrossing`, `hasCoastGuard`.
+**`PublicTvState`**: `rev`, `phase`, `paused`, `turn`, `activePlayerId`, `dice`, `board`, `bank`, `deckCount`, `offers`, `log`, `remainingMs` (plazo restante al emitir), `winnerId` y `players[]` con `name`, `color`, `connected`, `isBot`, `resourceCount`, `cardCount`, `lookoutsPlayed`, `publicPoints`, `hasGreatCrossing`, `hasCoastGuard`, `crossingLength` (pasarelas seguidas, V1).
 
 **`PrivatePlayerState`**: `public` (lo anterior) más `playerId`, `hand`, `cards[]` (`id`, `kind`, `boughtOnTurn`, `isRevealed`, `playable`), `totalPoints`, `mustDiscard` y `legal` (vértices, aristas, hexágonos y acciones disponibles).
 

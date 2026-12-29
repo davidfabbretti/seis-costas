@@ -59,7 +59,7 @@ Se usan términos genéricos; los nombres visibles en el juego están en `identi
 
 ## Bonificaciones y final
 - **V1** Ruta más larga (2 PV): primera ruta continua de 5 o más carreteras, sin sumar bifurcaciones. Una construcción ajena la corta. Pasa a quien la supere.
-- **V2** Mayor ejército (2 PV): primero con 3 caballeros jugados. Pasa a quien lo supere.
+- **V2** Mayor ejército (2 PV): primero con 3 caballeros jugados. No cambia de dueño: ver X12, que reemplaza al reglamento en este punto.
 - **V3** Gana quien tiene 10 o más PV en su propio turno, ya sea al comenzarlo o durante él.
 
 ## Reglas de la casa: el PDF no las define
@@ -76,6 +76,7 @@ El PDF remite a un manual aparte que no está en `docs/`. Estas reglas fueron **
 - **X9** Puertos en posiciones fijas propias de este juego (ver `fase-1-contratos.md`), con los tipos sorteados en cada partida.
 - **X10** Un mismo recurso no puede estar en ambos lados de una oferta entre jugadores.
 - **X11** La carta de 2 carreteras gratis se puede jugar si es posible colocar al menos una; la que no se pueda colocar se pierde.
+- **X12** (confirmada el 2026-12-29, reemplaza parte de V2) El mayor ejército es fijo: lo gana el primero en jugar 3 caballeros y lo conserva hasta el final, aunque otro juegue más.
 
 ## Fuera de alcance
 Ampliación de 5-6 jugadores, miniexpansiones y escenarios (págs. 7-12).

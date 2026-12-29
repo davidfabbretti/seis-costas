@@ -49,7 +49,7 @@ data class LogEntry(
 data class PublicPlayer(
     val id: PlayerId, val name: String, val color: String, val connected: Boolean, val isBot: Boolean,
     val resourceCount: Int, val cardCount: Int, val lookoutsPlayed: Int, val publicPoints: Int,
-    val hasGreatCrossing: Boolean, val hasCoastGuard: Boolean,
+    val hasGreatCrossing: Boolean, val hasCoastGuard: Boolean, val crossingLength: Int = 0,
 )
 
 @Serializable @SerialName("PUBLIC")

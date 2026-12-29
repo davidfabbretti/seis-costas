@@ -70,6 +70,7 @@ class BuildTest {
         val four = g.walkway(0, *RING_EDGES.take(4).toIntArray())
         assertNull(four.crossingOwner)
         assertEquals(0, four.ok(0, BuildWalkway(RING_EDGES[4])).crossingOwner)
+        assertEquals(4, four.toPublicTvState().players[0].crossingLength)
         assertEquals(1, four.copy(crossingOwner = 1).walkway(1, *path(5)).ok(0, BuildWalkway(RING_EDGES[4])).crossingOwner)
         val six = four.copy(crossingOwner = 1).walkway(1, *path(5)).walkway(0, RING_EDGES[4])
         assertEquals(0, six.ok(0, BuildWalkway(RING_EDGES[5])).crossingOwner)

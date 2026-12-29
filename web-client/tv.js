@@ -1,8 +1,9 @@
 import { COSTS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
-import { createBoard, badge, pieceIcon, costIcons } from './board.js'
+import { createBoard, badge, pieceIcon, costIcons, awards } from './board.js'
+import { play, replay } from './fx.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas-tv'
-let token = storage.get(KEY), game, link, view, online = false, menu = false
+let token = storage.get(KEY), game, link, view, last, online = false, menu = false
 const board = createBoard('Tablero de la partida')
 const btn = (label, f, cls = '', id) => h('button', { class: cls, onclick: f, id }, label)
 const focus = () => app.querySelector('button.main, input, button')?.focus()
@@ -18,7 +19,7 @@ function pair(error) {
   code.focus()
 }
 async function home() {
-  link?.close(); link = view = null; menu = false
+  link?.close(); link = view = last = null; menu = false
   let games
   try { games = await api('/api/games', null, token) } catch (x) {
     if (x.status === 401) return pair()
@@ -32,7 +33,7 @@ async function home() {
 }
 function start() {
   link = connect({
-    gameId: game.gameId, role: 'TV', token, onState: v => { view = v; online = true; render() }, onStatus: ok => { online = ok; if (view) render() },
+    gameId: game.gameId, role: 'TV', token, onState: v => { const prev = last; view = last = v; online = true; render(); play(prev, v) }, onStatus: ok => { online = ok; if (!ok) last = null; if (view) render() },
     onFatal: () => { storage.del(KEY); token = null; pair('Hay que emparejar de nuevo.') },
   })
 }
@@ -51,10 +52,10 @@ function render() {
   } else {
     board.update(view.board)
     const active = view.players[view.activePlayerId], over = view.phase === 'GAME_OVER'
-    mount(app, h('div', { class: 'table' }, h('div', { class: 'map' }, board.svg),
+    mount(app, h('div', { class: 'table' }, h('div', { class: 'map' }, board.svg, awards(view.players)),
       h('aside', {},
         h('p', { class: 'status', role: 'status' }, !online ? 'Reconectando…' : over ? `¡Ganó ${view.players[view.winnerId].name}!` : view.paused ? 'Partida en pausa' : `${active.name} ${PHASE[view.phase]}`, view.dice.length > 0 && h('span', { class: 'dice' }, view.dice.map(d => h('i', {}, String(d))))),
-        view.players.map(p => h('div', { class: `player${p.id === view.activePlayerId ? ' active' : ''}` }, badge(p.id), h('div', {}, h('p', { class: 'who' }, h('b', {}, p.name), h('small', {}, [p.isBot && 'Bot', !p.isBot && !p.connected && 'Desconectado', p.hasGreatCrossing && 'Gran travesía', p.hasCoastGuard && 'Guardia costera'].filter(Boolean).join(' · '))), h('small', {}, [plural(p.resourceCount, 'recurso', 'recursos'), plural(p.cardCount, 'carta', 'cartas'), plural(p.lookoutsPlayed, 'vigía', 'vigías')].join(' · '))),
+        view.players.map(p => h('div', { class: `player${p.id === view.activePlayerId ? ' active' : ''}`, 'data-p': p.id }, badge(p.id), h('div', {}, h('p', { class: 'who' }, h('b', {}, p.name), h('small', {}, [p.isBot && 'Bot', !p.isBot && !p.connected && 'Desconectado', p.hasGreatCrossing && 'Gran travesía', p.hasCoastGuard && 'Guardia costera'].filter(Boolean).join(' · '))), h('small', {}, [plural(p.resourceCount, 'recurso', 'recursos'), plural(p.cardCount, 'carta', 'cartas'), plural(p.lookoutsPlayed, 'vigía', 'vigías'), `travesía ${p.crossingLength}`].join(' · '))),
           menu && !p.isBot ? btn('Ceder a un bot', act({ type: 'SEAT_TO_BOT', seat: p.id }), '', 'cede' + p.id) : h('strong', {}, String(p.publicPoints), h('small', {}, 'PV')))),
         view.offers.map(o => h('p', { class: 'offer' }, `${view.players[o.from].name} ofrece ${resText(o.give)} por ${resText(o.want)}${o.to != null ? ' a ' + view.players[o.to].name : ''}`)),
         h('section', { class: 'plays' }, h('h3', {}, 'Últimas jugadas'), h('ul', { class: 'log' }, view.log.slice(-12).reverse().map(e => h('li', {}, badge(e.actor), h('span', {}, logText(e, view.players)))))),
@@ -62,6 +63,7 @@ function render() {
         h('div', { class: 'btns' }, !over && btn(view.paused ? 'Reanudar' : 'Pausar', act({ type: view.paused ? 'RESUME' : 'PAUSE' }), view.paused ? 'main' : '', 'pause'), !over && btn(menu ? 'Listo' : 'Asientos', () => { menu = !menu; render() }, '', 'seats'), (over || view.paused) && btn('Menú', home, '', 'home')))))
   }
   (kept && document.getElementById(kept) || app.querySelector('button.main:not([disabled]), button'))?.focus({ preventScroll: true })
+  replay()
 }
 // Flechas del control remoto: foco al botón más cercano en esa dirección.
 addEventListener('keydown', e => {

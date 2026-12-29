@@ -24,6 +24,7 @@ async function page(url, width, height, mobile) {
   }
   const cdp = (method, params = {}) => new Promise(r => { wait.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })) })
   await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Page.enable')
+  await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }) // las dos páginas cuentan como visibles
   await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile })
   await cdp('Page.navigate', { url })
   const ev = async x => (await cdp('Runtime.evaluate', { expression: `(()=>{${x}})()`, returnByValue: true })).result?.value
@@ -48,6 +49,10 @@ await tv.shot('tv-lobby')
 for (const i of [1, 2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar'); await tv.click('Empezar')
 
+const watchFx = p => p.ev(`window.fxSeen=new Set();new MutationObserver(l=>l.forEach(m=>m.addedNodes.forEach(n=>fxSeen.add(n.className.split(' ')[0])))).observe(document.querySelector('#fx'),{childList:true})`)
+const fxSeen = { tv: new Set(), celular: new Set() }, noteFx = async () => { for (const [k, p] of [['tv', tv], ['celular', ph]]) for (const x of await p.ev(`return [...(window.fxSeen??[])]`)) fxSeen[k].add(x) }
+await watchFx(tv); await watchFx(ph)
+const fxShot = new Set(), snapFx = async () => { for (const [k, p] of [['tv', tv], ['celular', ph]]) for (const c of ['roll', 'fly', 'banner']) if (!fxShot.has(k + c) && await p.ev(`return !!document.querySelector('#fx .${c}')`)) { fxShot.add(k + c); await sleep(c === 'roll' ? 950 : 250); await p.shot(`fx-${k}-${c}`) } }
 const seen = new Set(), snap = async k => { if (!seen.has(k)) { seen.add(k); await ph.shot('celular-' + k) } }
 const touch = async () => {
   const p = await ph.ev(`const t=[...document.querySelectorAll('.target')];if(!t.length)return null;const v=t.filter(x=>!x.classList.contains('edge')),q=(v.length?v:t),r=q[Math.floor(Math.random()*q.length)].getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]`)
@@ -64,6 +69,7 @@ while (Date.now() < stop) {
   const buy = await ph.ev(`const b=document.querySelector('.buy');return b&&{off:b.disabled,why:b.querySelector('small')?.textContent??''}`)
   if (buy) { if (buy.off !== !!buy.why) errors.push('Comprar carta sin motivo coherente: ' + JSON.stringify(buy)); reasons.add(buy.why.replace(/^Te falta.*/, 'Te falta…') || 'habilitado'); await snap('comprar') }
   if (/Gan/.test(st.s)) break
+  await snapFx()
   if (st.sheet?.startsWith('Descartar')) {
     await snap('descarte'); await ph.ev(`const b=[...document.querySelectorAll('.step button[aria-label^=Agregar]:not([disabled])')];b[Math.floor(Math.random()*b.length)]?.click()`); await ph.click('Descartar')
   } else if (st.sheet?.startsWith('Robar')) { await snap('robar'); await ph.ev(`document.querySelector('.sheet button.row').click()`) }
@@ -88,18 +94,38 @@ while (Date.now() < stop) {
     }
     await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await ph.click('Mesa'); await ph.shot('celular-mesa'); await ph.click('Costos'); await ph.shot('celular-costos')
     if (await ph.ev(`return document.querySelectorAll('.sheet .cost').length`) !== 4 || await tv.ev(`return document.querySelectorAll('.costs .cost').length`) !== 4) errors.push('Faltan costos en pantalla')
-    await ph.cdp('Page.reload'); await ph.until(`document.querySelector('.hand')`, 'mano tras recargar')
+    if (await tv.ev(`return document.querySelectorAll('.map .award').length`) !== 2) errors.push('Faltan los logros en la TV')
+    await noteFx(); await ph.cdp('Page.reload'); await ph.until(`document.querySelector('.hand')`, 'mano tras recargar'); await watchFx(ph)
   }
   await sleep(25)
 }
 const status = await tv.ev(`return document.querySelector('.status').textContent`)
 await tv.shot('tv-final'); await ph.shot('celular-final')
 const problems = [...new Set(errors)]
+await noteFx()
+for (const [k, p] of [['tv', tv], ['celular', ph]]) {
+  for (const c of ['roll', 'fly', 'banner', 'bit', ...(k === 'celular' ? ['plus'] : [])]) if (!fxSeen[k].has(c)) problems.push(`No se vio la animación ${c} en ${k}`)
+  let left; for (let i = 0; i < 33 && (left = await p.ev(`return [...document.querySelectorAll('#fx > *')].map(x=>x.className).join()`)); i++) await sleep(300)
+  if (left) problems.push(`Quedaron restos de animaciones en ${k}: ${left}`)
+}
 if (!/Ganó/.test(status)) problems.push('La partida no terminó: ' + status)
 if (await ph.ev(`return /\\[object|null|undefined|NaN/.test(document.body.innerText)`)) problems.push('Texto interno visible en el celular')
 if (wide > 390) problems.push(`El celular se desborda a lo ancho: ${wide}px`)
 if (!reasons.size) problems.push('Nunca apareció Comprar carta')
 if (!reloaded) problems.push('No se probó la recarga')
 if (await tv.ev(`return !!document.querySelector('.player b b')`)) problems.push('El nombre se interpretó como HTML')
+// Casilleros de la mano: se simulan un cobro y un robo, que en una partida al azar pueden no darse.
+await ph.ev(`import('/assets/fx.js').then(m=>window.fxm=m)`); await ph.until('window.fxm', 'fx.js')
+for (const reduced of [false, true]) {
+  await ph.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: reduced ? 'reduce' : 'no-preference' }] })
+  for (const [id, before, after, log] of [['recibir', 0, 2, []], ['robo', 2, 1, [{ turn: 5, kind: 'STEAL', actor: 1, target: 0, amount: 1, resources: { CORAL: 1 } }]]]) {
+    await ph.ev(`const v=(n,log)=>({playerId:0,hand:{CORAL:n},cards:[],totalPoints:2,public:{phase:'TRADE',turn:5,activePlayerId:1,dice:[],log,players:[{name:'Ana'},{name:'Marea'}],board:{hexes:[],vertices:[],edges:[],mistHexId:0}}});fxm.play(v(${before},[]),v(${after},${JSON.stringify(log)}))`)
+    await sleep(id === 'recibir' ? 950 : 350)
+    if (!await ph.ev(`return document.querySelector('[data-r=CORAL]').getAnimations().some(a=>a.id==='${id}'&&a.playState==='running'&&a.effect.getComputedTiming().progress!=null)`)) problems.push(`El casillero no se anima al ${id}${reduced ? ' con movimiento reducido' : ''}`)
+    if (!reduced) await ph.shot('casillero-' + id)
+    if (id === 'robo' && !await ph.ev(`return /Marea te robó 1 coral/.test(document.querySelector('#fx').textContent)`)) problems.push('Falta el aviso de robo')
+    await sleep(2600)
+  }
+}
 console.log(problems.length ? 'FALLA\n' + problems.join('\n') : `OK: ${status}`, '| pantallas:', [...seen].join(', '), '| comprar:', [...reasons].join(', '))
 end(problems.length ? 1 : 0)

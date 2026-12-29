@@ -149,7 +149,7 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
 private val ASSETS = mapOf(
     "index.html" to ContentType.Text.Html, "tv.html" to ContentType.Text.Html, "style.css" to ContentType.Text.CSS,
     "common.js" to ContentType.Text.JavaScript, "board.js" to ContentType.Text.JavaScript,
-    "phone.js" to ContentType.Text.JavaScript, "tv.js" to ContentType.Text.JavaScript,
+    "phone.js" to ContentType.Text.JavaScript, "tv.js" to ContentType.Text.JavaScript, "fx.js" to ContentType.Text.JavaScript,
 )
 
 /** Solo se sirven los archivos de la lista. */

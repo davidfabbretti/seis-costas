@@ -334,9 +334,8 @@ private class Transition(var s: GameState, private val me: PlayerId) {
         when (card.kind) {
             CardKind.LOOKOUT -> {
                 player(me) { it.copy(lookoutsPlayed = it.lookoutsPlayed + 1) }
-                val mine = s.players[me].lookoutsPlayed
-                val top = s.guardOwner?.let { s.players[it].lookoutsPlayed } ?: (Rules.MIN_GUARD - 1)
-                if (s.guardOwner != me && mine > top) { s = s.copy(guardOwner = me); log("COAST_GUARD", amount = mine) }
+                val mine = s.players[me].lookoutsPlayed // V2 y X12: una vez otorgada no cambia de dueño
+                if (s.guardOwner == null && mine >= Rules.MIN_GUARD) { s = s.copy(guardOwner = me); log("COAST_GUARD", amount = mine) }
                 s = s.copy(resumePhase = s.phase, phase = Phase.MOVE_MIST, offers = emptyList())
             }
             CardKind.LOW_TIDE -> {
