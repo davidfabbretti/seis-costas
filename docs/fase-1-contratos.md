@@ -26,14 +26,18 @@ sealed interface EngineResult {
     data class Ok(val state: GameState, val events: List<GameEvent>) : EngineResult
     data class Rejected(val code: String, val ruleId: String?) : EngineResult
 }
-interface Bot { suspend fun choose(view: PrivatePlayerState): Action }
+interface Bot {
+    /** null: no hay nada que hacer o espera respuesta a su oferta. waited: esa espera ya venció. */
+    fun choose(view: PrivatePlayerState, waited: Boolean = false): PlayerAction?
+}
 interface GameStore {
-    suspend fun save(snapshot: SaveFile)
-    suspend fun load(gameId: String): SaveFile?
+    fun save(snapshot: SaveFile)
+    fun load(gameId: String): SaveFile?
 }
 ```
 - `GameState` es inmutable e incluye el estado del generador aleatorio; no hay azar fuera de él.
 - Los bots reciben solo su vista privada, así no pueden hacer trampa.
+- `Bot` y `GameStore` son bloqueantes; el servidor los ejecuta fuera del hilo de red (`Dispatchers.Default` e `IO`).
 - Cada partida procesa sus comandos en una cola única: aplicar, guardar y recién entonces difundir.
 
 ## 3. Fases
@@ -126,7 +130,7 @@ Del servidor al cliente:
 ```
 - `/data/games/{gameId}.json`, en un volumen de Docker.
 - Escribir temporal en la misma carpeta, sincronizar a disco, conservar el anterior como `.bak` y reemplazar de forma atómica.
-- Al cargar: validar esquema, migrar y verificar invariantes (19 cartas por recurso, piezas por jugador). Si falla, probar `.bak`.
+- Al cargar: validar esquema, migrar y verificar invariantes (19 cartas por recurso, piezas por jugador). Si falla, se aparta como `.corrupt` y se prueba `.bak`. Un esquema más nuevo que el conocido se rechaza sin tocar el archivo.
 - Tras reiniciar, la partida vuelve en pausa.
 
 ## 9. Plazos (configurables)
