@@ -74,8 +74,8 @@ while (Date.now() < stop) {
     await ph.ev(`[...document.querySelectorAll('.steps')][1].querySelector('button[aria-label^=Agregar]:not([disabled])').click()`)
     if (!await ph.ev(`const hand=[...document.querySelectorAll('.hand b')].map(b=>'Tenés '+b.textContent),s=[...document.querySelectorAll('.step small')].map(x=>x.textContent);return s.length===10&&s.every((t,i)=>t===hand[i%5])`)) errors.push('Las cantidades de Proponer no coinciden con la mano')
     await snap('proponer'); 
-    const foot = await ph.ev(`const f=document.querySelector('.foot'),b=f.querySelector('.main'),r=b.getBoundingClientRect();return {text:f.querySelector('p').textContent,ok:!b.disabled&&r.top>0&&r.bottom<=innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b}`)
-    if (!foot.ok || !/^Das 1 .+, pedís 1 /.test(foot.text)) errors.push('El pie de Proponer no está visible o completo: ' + JSON.stringify(foot))
+    const foot = await ph.ev(`const f=document.querySelector('.foot'),b=f.querySelector('.main'),r=b.getBoundingClientRect();return {text:f.querySelector('p').textContent,ok:Math.abs(f.getBoundingClientRect().bottom-innerHeight)<2&&!b.disabled&&r.top>0&&r.bottom<=innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b}`)
+    if (!foot.ok || !/^Das 1 .+, pedís 1 .+ · a toda la mesa$/.test(foot.text)) errors.push('El pie de Proponer no está visible o completo: ' + JSON.stringify(foot))
     await ph.ev(`document.querySelector('.foot .main').click()`)
   } else if (await touch()) { await snap(/refugio/.test(st.s) ? 'fundar' : /Bruma/.test(st.s) ? 'bruma' : 'construir'); await ph.ev(`document.querySelector('.actions .main')?.click()`) }
   else if (!(await ph.click('Tirar los dados') || await ph.click('Ir a construir') || await ph.click('Comprar carta') || await ph.click('Terminar turno')) && !reloaded && /Juega/.test(st.s) && seen.size >= 3) {

@@ -107,7 +107,7 @@ function sheetContent() {
     draft.to ??= mine ? 'all' : p.activePlayerId
     return ['Proponer intercambio', true, h('h3', {}, 'Entregás'), stepper('give', k => draft.want?.[k] ? 0 : has(k)), h('h3', {}, 'Pedís'), stepper('want', k => draft.give?.[k] ? 0 : 9),
       h('h3', {}, 'A quién'), mine ? choose('to', [['all', 'Toda la mesa'], ...p.players.filter(x => x.id !== view.playerId).map(x => [x.id, x.name])]) : h('p', {}, p.players[p.activePlayerId].name),
-      h('div', { class: 'foot' }, h('p', { role: 'status' }, sum(draft.give) || sum(draft.want) ? `Das ${sum(draft.give) ? resText(draft.give) : '…'}, pedís ${sum(draft.want) ? resText(draft.want) : '…'}` : 'Elegí qué das y qué pedís'),
+      h('div', { class: 'foot' }, h('p', { role: 'status' }, sum(draft.give) || sum(draft.want) ? `Das ${sum(draft.give) ? resText(draft.give) : '…'}, pedís ${sum(draft.want) ? resText(draft.want) : '…'} · ${draft.to === 'all' ? 'a toda la mesa' : 'a ' + p.players[draft.to].name}` : 'Elegí qué das y qué pedís'),
       h('button', { class: 'main', disabled: !sum(draft.give) || !sum(draft.want), onclick: () => act({ type: 'OFFER_CREATE', to: draft.to === 'all' ? null : draft.to, give: draft.give, want: draft.want }) }, 'Proponer'))]
   }
   if (sheet === 'cards') return ['Tus cartas', true, !view.cards.length && h('p', {}, 'Todavía no tenés cartas.'),
