@@ -10,11 +10,9 @@ Los IDs entre paréntesis remiten a `reglas-motor.md`; los nombres, a `identidad
 | `:core-ai` | Bots | engine | 2 |
 | `:core-persistence` | Autoguardado | engine | 1 |
 | `:server-app` | Ktor, sesiones, proyecciones, web estática | todos los `core` | 1 |
-| `:tv-board` | Dibujo del tablero | protocol | 4 |
-| `:app-tv` | Pantallas, foco, conexión | protocol, tv-board | 3 |
-| `web-client/` | Cliente del celular, sin CDN | protocolo JSON | 5 |
+| `web-client/` | Páginas de la TV (`tv.*`) y del celular (`phone.js`), con tablero y conexión compartidos. Sin CDN | protocolo JSON | 3, 4, 5 |
 
-La TV nunca depende de `:core-engine`. Las versiones se fijan y verifican al crear el build en la Fase 2.
+Los clientes solo conocen el protocolo JSON: no replican reglas ni calculan legalidad. La excepción es la tabla de costos que se muestra como ayuda (`COSTS`, reglas B1 a B4).
 
 ## 2. Interfaces internas
 ```kotlin
@@ -74,6 +72,8 @@ interface GameStore {
 | `POST /api/games` | La TV crea, o reanuda con `resume` → `gameId`, `joinUrl`, `qr` (filas de 0 y 1) |
 | `POST /api/join` | `joinCode` y `name` → `gameId`, `playerId`, `playerToken` |
 | `GET /j/{joinCode}` | Página del celular (destino del QR) |
+| `GET /tv` | Página de la TV |
+| `GET /assets/{file}` | Archivos de los clientes, de una lista cerrada |
 | `GET /health` | Control de Docker |
 | `/ws` | Canal bidireccional |
 
@@ -158,7 +158,7 @@ Del servidor al cliente:
 | 3 | `:core-ai` | servidor | 1.000 partidas entre bots terminan sin acciones inválidas |
 | 4 | `:core-persistence`, `:server-app`, Docker | 3, 5, 6 | Se reanuda tras matar el proceso; ninguna vista filtra datos ajenos |
 | 5 | `web-client/` | 6 | Se completa una partida con un celular y tres bots |
-| 6 | `:tv-board`, `:app-tv` | 6 | Se navega solo con D-pad y se cumple el presupuesto gráfico |
+| 6 | Página de la TV | 6 | Se navega solo con las flechas del control y se ve fluida en una TV real |
 | 7 | Integración | usuario | Cuatro celulares y una TV terminan una partida con cortes de red |
 
 5 y 6 pueden avanzar en paralelo con estados de ejemplo una vez entregado el orden 1.

@@ -8,7 +8,7 @@ plugins {
 
 subprojects {
     plugins.withId("org.jetbrains.kotlin.jvm") {
-        // Bytecode 17: :core-protocol también lo consume la app de Android TV.
+        // Bytecode 17: mínimo soportado; el contenedor corre con Java 21.
         extensions.configure<KotlinJvmProjectExtension> { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
         extensions.configure<JavaPluginExtension> {
             sourceCompatibility = JavaVersion.VERSION_17
