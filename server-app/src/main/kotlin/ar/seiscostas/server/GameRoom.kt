@@ -45,11 +45,11 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
     private val lock = Mutex()
     val gameId = save.gameId
     val joinCode = save.joinCode
-    private var state = save.state
+    @Volatile private var state = save.state
     private var rev = save.rev
     private var started = save.started
     private var closed = false // se abrió otra partida: esta ya no cambia ni se guarda
-    private var paused = save.started && save.state.winner == null // tras reiniciar vuelve en pausa
+    private var paused = save.started && save.state.phase != Phase.GAME_OVER // tras reiniciar vuelve en pausa
     private val seats = save.seats.map { SeatState(it, HeuristicBot(Profile.entries[it.id % Profile.entries.size])) }
     private val tvs = mutableSetOf<Client>()
     private var discardUntil: Long? = null
@@ -106,6 +106,20 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
     suspend fun close() = lock.withLock {
         closed = true
         (tvs + seats.mapNotNull { it.client }).forEach { it.kick(4404, "GAME_NOT_ACTIVE") }
+    }
+
+    val over get() = state.phase == Phase.GAME_OVER
+
+    /** X13: termina sin ganador. Si todavía estaba en la sala de espera, además se cierra. */
+    suspend fun finish() {
+        change {
+            if (closed || over) return@change
+            val ended = GameEngine.end(state)
+            persist(ended)
+            state = ended; paused = false; discardUntil = null; offerSince = emptyMap()
+            broadcast()
+        }
+        if (!started) close()
     }
 
     // --- Comandos
@@ -203,7 +217,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
     // --- Plazos y bots
 
     suspend fun tick() = change {
-        if (closed || !started || paused || state.winner != null) return@change
+        if (closed || !started || paused || state.phase == Phase.GAME_OVER) return@change
         val now = clock()
         if (tvs.isEmpty() && seats.all { it.client == null }) { paused = true; return@change }
         var changed = false

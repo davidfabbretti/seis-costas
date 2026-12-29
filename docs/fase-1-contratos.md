@@ -57,6 +57,7 @@ interface GameStore {
 - Robar es opcional (L4): `STEAL` con `targetId: null` lo omite.
 - `LOBBY`, pausa y conexión los maneja el servidor; el motor empieza en `SETUP_SHELTER`.
 - La victoria se evalúa al comenzar el turno y tras cada acción del jugador activo (V3).
+- `GAME_OVER` con `winnerId: null` es una partida terminada antes de tiempo (X13).
 - `paused` es una marca aparte: bloquea acciones y detiene los plazos.
 
 ## 4. Tablero
@@ -70,15 +71,18 @@ interface GameStore {
 | `POST /api/tv/pair` | Código de emparejamiento → `tvToken` |
 | `GET /api/games` | La TV lista las partidas guardadas |
 | `POST /api/games` | La TV crea, o reanuda con `resume` → `gameId`, `joinUrl`, `qr` (filas de 0 y 1) |
+| `POST /api/games/{gameId}/end` | La TV termina una partida sin ganador (X13), esté abierta o guardada. Repetirlo no cambia nada |
 | `POST /api/join` | `joinCode` y `name` → `gameId`, `playerId`, `playerToken` |
 | `GET /j/{joinCode}` | Página del celular (destino del QR) |
 | `GET /tv` | Página de la TV |
+| `GET /instrucciones` | Cómo se juega |
 | `GET /assets/{file}` | Archivos de los clientes, de una lista cerrada |
 | `GET /health` | Control de Docker |
 | `/ws` | Canal bidireccional |
 
 - El QR se arma con `PUBLIC_URL`. El código para emparejar la TV se configura con `TV_PAIRING_CODE`.
 - Las llamadas de la TV llevan `Authorization: Bearer <tvToken>`. Diez códigos errados por minuto desde una misma dirección devuelven 429.
+- Una partida terminada no se puede reanudar: `resume` devuelve 404.
 - Hay una sola partida activa. Al arrancar, el servidor carga en pausa la última sin terminar.
 - Los tokens viajan en el primer mensaje del WebSocket, no en la URL. El servidor guarda solo su hash.
 - El celular conserva `gameId`, `playerId` y `playerToken` en `localStorage`. Una conexión nueva reemplaza a la anterior del mismo asiento.

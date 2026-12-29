@@ -10,7 +10,7 @@ if (await fetch(`http://127.0.0.1:${port}/json/version`).then(() => true, () => 
 const chrome = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' })
 const end = c => { chrome.once('exit', () => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }) } catch {} process.exit(c) }); chrome.kill() }
 process.on('exit', () => chrome.kill('SIGKILL')) // tampoco queda abierto si algo falla
-setTimeout(() => { console.error('FALLA: se agotó el tiempo'); end(1) }, 110_000)
+setTimeout(() => { console.error('FALLA: se agotó el tiempo'); end(1) }, 150_000)
 process.on('unhandledRejection', e => { console.error('FALLA:', e); end(1) })
 const errors = []
 async function page(url, width, height, mobile) {
@@ -30,7 +30,7 @@ async function page(url, width, height, mobile) {
   await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile })
   await cdp('Page.navigate', { url })
   const ev = async x => (await cdp('Runtime.evaluate', { expression: `(()=>{${x}})()`, returnByValue: true })).result?.value
-  const until = async (x, what) => { for (let i = 0; i < 100; i++) { if (await ev(`return !!(${x})`)) return; await sleep(80) } throw new Error('No apareció: ' + what) }
+  const until = async (x, what, tries = 100) => { for (let i = 0; i < tries; i++) { if (await ev(`return !!(${x})`)) return; await sleep(80) } throw new Error('No apareció: ' + what) }
   return {
     cdp, ev, until,
     click: text => ev(`const b=[...document.querySelectorAll('button')].filter(b=>!b.disabled&&b.textContent.startsWith(${JSON.stringify(text)})).pop();b?.click();return !!b`),
@@ -43,7 +43,8 @@ await tv.until(`document.querySelector('#code')`, 'emparejar')
 const hidden = `(getComputedStyle(document.querySelector('.join')).visibility==='hidden')`
 await tv.until(`document.querySelector('#scene video')?.currentTime>.5&&${hidden}`, 'video de bienvenida'); await tv.shot('tv-intro')
 await tv.until(`!${hidden}&&document.activeElement.id==='code'`, 'código después del video'); await sleep(1100); await tv.shot('tv-codigo')
-await tv.until(`!document.querySelector('#scene video')`, 'fin del video')
+await tv.until(`document.querySelector('#scene video')?.currentTime>13`, 'faros encendidos', 200); await tv.shot('tv-faros')
+await tv.until(`!document.querySelector('#scene video')`, 'fin del video'); await tv.shot('tv-fondo')
 await tv.ev(`document.querySelector('#code').value=${JSON.stringify(code)};document.querySelector('form').requestSubmit()`)
 await tv.until(`document.querySelector('#new')`, 'menú'); await tv.cdp('Page.reload'); await sleep(300)
 await tv.until(`document.querySelector('#new')&&document.querySelector('#scene video')&&${hidden}`, 'menú oculto durante el video')
@@ -54,11 +55,28 @@ for (const [w, hh] of [[1280, 720], [1920, 1080]]) {
   await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-menu-' + w)
   if (!await tv.ev(`return [...document.querySelectorAll('.join h1,.join p,.join button')].every(x=>{const r=x.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})`)) errors.push('El menú de la TV no entra en ' + w)
 }
+// Instrucciones: se llega desde el menú, las flechas avanzan y al volver no se repite el video.
+await tv.click('Cómo se juega'); await tv.until(`document.querySelectorAll('.rules section').length>10&&document.activeElement.textContent==='Volver'`, 'instrucciones'); await tv.shot('tv-instrucciones')
+await tv.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 }); await sleep(700)
+if (!await tv.ev(`return scrollY>100||document.documentElement.scrollHeight<=innerHeight`)) errors.push('Las flechas no avanzan en las instrucciones')
+await tv.ev(`document.querySelector('a.button').click()`)
+await tv.until(`location.pathname==='/tv'&&document.querySelector('#new')&&!${hidden}`, 'menú sin repetir la bienvenida')
+const at = () => tv.ev(`return document.querySelector('#scene video:not(.gone)')?.currentTime??null`), t0 = await at(); await sleep(500); const t1 = await at()
+if (t0 !== null && t1 !== null && !(t1 > t0)) errors.push('El video quedó congelado al volver de las instrucciones')
+// Terminar una partida guardada desde el menú: pide confirmación, con el foco en la opción segura.
+await tv.click('Partida nueva'); await tv.until(`document.querySelector('.url')`, 'sala'); await tv.click('Volver')
+await tv.until(`document.querySelector('#end0')`, 'terminar en el menú'); await tv.shot('tv-menu-guardada'); await tv.click('Terminar')
+await tv.until(`document.activeElement.id==='keep'`, 'confirmación'); await tv.shot('tv-terminar-menu'); await tv.click('No, volver')
+await tv.until(`document.querySelector('#end0')`, 'volver sin terminar'); await tv.click('Terminar'); await tv.click('Sí, terminar')
+await tv.until(`document.querySelector('#new')&&!document.querySelector('#end0')`, 'menú sin la partida terminada')
 await tv.click('Partida nueva')
 await tv.until(`document.querySelector('.url')`, 'lobby')
 const url = await tv.ev(`return document.querySelector('.url').textContent`)
 const ph = await page(base + new URL(url).pathname, 390, 844, true)
 await ph.until(`document.querySelector('#name')`, 'entrar'); await ph.shot('celular-entrar')
+await ph.ev(`document.querySelector('a.button').click()`); await ph.until(`document.querySelector('.rules')`, 'instrucciones en el celular'); await ph.shot('celular-instrucciones')
+if (await ph.ev(`return document.documentElement.scrollWidth`) > 390) errors.push('Las instrucciones se desbordan en el celular')
+await ph.ev(`document.querySelector('a.button').click()`); await ph.until(`document.querySelector('#name')`, 'volver a entrar')
 await ph.ev(`document.querySelector('#name').value='<b>Ana</b>';document.querySelector('form').requestSubmit()`)
 await ph.until(`document.querySelector('.hand')`, 'mano')
 await tv.shot('tv-lobby'); if (await tv.ev(`return document.body.matches('.welcome,.intro')||!!document.querySelector('#scene video')`)) errors.push('La bienvenida sigue puesta en la sala')
@@ -108,7 +126,7 @@ while (Date.now() < stop) {
       if (g.rows < 2 || g.cut || !g.ok) errors.push(`Jugadas mal acomodadas en ${w}x${hh}: ${JSON.stringify(g)}`)
       if (w === 1440) await tv.shot('tv-baja')
     }
-    await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await ph.click('Mesa'); await ph.shot('celular-mesa'); await ph.click('Costos'); await ph.shot('celular-costos')
+    await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await ph.click('Mesa'); await ph.shot('celular-mesa'); await ph.click('Ayuda'); await ph.shot('celular-ayuda'); await ph.click('Costos'); await ph.shot('celular-costos')
     if (await ph.ev(`return document.querySelectorAll('.sheet .cost').length`) !== 4 || await tv.ev(`return document.querySelectorAll('.costs .cost').length`) !== 4) errors.push('Faltan costos en pantalla')
     if (await tv.ev(`return document.querySelectorAll('.map .award').length`) !== 2) errors.push('Faltan los logros en la TV')
     await noteFx(); await ph.cdp('Page.reload'); await ph.until(`document.querySelector('.hand')`, 'mano tras recargar'); await watchFx(ph)
@@ -143,5 +161,22 @@ for (const reduced of [false, true]) {
     await sleep(2600)
   }
 }
+// Terminar una partida en curso: queda sin ganador en la TV y en el celular, y no se ofrece reanudarla.
+await tv.click('Menú'); await tv.until(`document.querySelector('#new')`, 'menú final')
+if (await tv.ev(`return !!document.querySelector('#end0')`)) problems.push('El menú ofrece reanudar una partida ganada')
+await tv.click('Partida nueva'); await tv.until(`document.querySelector('.url')`, 'segunda sala')
+await ph.cdp('Page.navigate', { url: base + new URL(await tv.ev(`return document.querySelector('.url').textContent`)).pathname }); await ph.until(`document.querySelector('#name')`, 'entrar a la segunda')
+await ph.ev(`document.querySelector('#name').value='Ana';document.querySelector('form').requestSubmit()`); await ph.until(`document.querySelector('.hand')`, 'mano de la segunda')
+for (const i of [1, 2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
+await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar la segunda'); await tv.click('Empezar')
+await tv.until(`document.querySelector('#pause')`, 'segunda partida'); await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, 'Terminar partida')
+await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-pausa')
+await tv.click('Terminar partida'); await tv.until(`document.activeElement.id==='keep'`, 'confirmar en la partida'); await sleep(150); await tv.shot('tv-terminar')
+if (!await tv.ev(`return [...document.querySelectorAll('.btns button,.sure')].every(x=>{const r=x.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth})`)) problems.push('La confirmación no entra en 1280x720')
+await tv.click('Sí, terminar')
+await tv.until(`/sin ganador/.test(document.querySelector('.status').textContent)&&!document.querySelector('#pause')`, 'final sin ganador en la TV'); await ph.until(`/sin ganador/.test(document.querySelector('.status').textContent)`, 'final sin ganador en el celular')
+await tv.shot('tv-terminada'); await ph.shot('celular-terminada')
+await tv.click('Menú'); await tv.until(`document.querySelector('#new')`, 'menú'); if (await tv.ev(`return !!document.querySelector('#end0')`)) problems.push('La partida terminada sigue en el menú')
+problems.push(...new Set(errors.filter(e => !problems.includes(e))))
 console.log(problems.length ? 'FALLA\n' + problems.join('\n') : `OK: ${status}`, '| pantallas:', [...seen].join(', '), '| comprar:', [...reasons].join(', '))
 end(problems.length ? 1 : 0)

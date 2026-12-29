@@ -62,12 +62,10 @@ Audio: gentle waves on rock, light wind, a distant low foghorn. No music, no voi
 
 ### Clip B: se encienden los faros
 ```text
-Hyperrealistic cinematic night footage, locked-off static camera on a tripod, no zoom, no pan, single continuous shot.
-A moonlit archipelago of five rocky islets with four unlit weathered lighthouses. The lantern of the amber lighthouse in the foreground flickers and glows to life, then the magenta one on the left, the turquoise one on the right and the bone-white one in the back. Warm volumetric beams sweep slowly through the humid air and reflect on the wet rocks and the water.
-As the light passes over each islet, it reveals small dome shelters whose windows light up one by one, and wooden plank footbridges with ropes appear plank after plank across the water until all the islets are connected. The last wisps of fog leave the frame.
-Hopeful, warm, magical but physically believable. Realistic light falloff, reflections and textures, fine film grain.
-Audio: gentle waves, the hum of each lantern switching on, soft wooden creaks. No music, no voices.
+Smooth transition from the first image to the second image. Realistic night seascape, fixed camera, one continuous shot. The four lighthouses switch on one after another, starting with the yellow one in front, and their warm light spreads over the rocks and the water. As the light grows, the small huts with glowing windows and the wooden footbridges between the islets gradually fade into view. Gentle waves. No text, no people, no camera movement.
 ```
+
+Un texto más largo y detallado fue rechazado por Gemini; este salió al primer intento.
 
 ### Clip C: vuelve la bruma (cierra el ciclo)
 ```text
@@ -96,6 +94,6 @@ Si no lo hay, agregar al final de cada prompt: `No text, no people, no boats, no
 - **El emblema del faro ámbar es un triángulo liso.** El modelo tiende a dibujarle otro invertido adentro y queda igual al de una marca ajena.
 
 ## 4. Qué se usó
-Se generaron las tres fotos (`real-1.jpg`, `real-2.jpg`, `real-3.jpg`) y el clip A (`a.mp4`), con el emblema corregido a mano. B y C no se hicieron.
+Se generaron las tres fotos (`real-1.jpg`, `real-2.jpg`, `real-3.jpg`) y los clips A (`a.mp4`) y B (`b.mp4`). En las fotos y en el clip A se corrigió el emblema a mano; el B salió bien. El C no se hizo.
 
-La TV usa `web-client/intro.mp4` (los primeros 7 segundos de `a.mp4`, sin sonido), `web-client/islas.jpg` (`real-2.jpg` en 1920×1080) y `web-client/bruma.png` (la dibuja `tools/bienvenida.py`).
+La TV usa `web-client/bienvenida.mp4` (los primeros 7 segundos de `a.mp4` y `b.mp4` entero, con un fundido de 1 segundo y sin sonido), `web-client/faros.jpg` (`real-3.jpg` en 1920×1080) y `web-client/bruma.png` (la dibuja `tools/bienvenida.py`).

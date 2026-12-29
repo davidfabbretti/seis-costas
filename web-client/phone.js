@@ -1,6 +1,7 @@
 import { RES, KINDS, CARDS, COSTS, h, mount, plural, toast, api, storage, connect, logText, resText } from './common.js'
 import { createBoard, resIcon, badge, pieceIcon, costIcons, awardIcon, awards } from './board.js'
 import { play, replay } from './fx.js'
+import { rules } from './rules.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas'
 const urlCode = location.pathname.match(/^\/j\/([^/]+)/)?.[1]?.toUpperCase() ?? ''
@@ -22,7 +23,7 @@ function joinScreen(error) {
     },
   }, h('h1', {}, 'Seis Costas'), h('p', {}, 'Tu celular es tu mano privada y tu mando.'),
     !urlCode && [h('label', { for: 'code' }, 'Código de la partida'), code],
-    h('label', { for: 'name' }, 'Tu nombre'), name, msg, h('button', { class: 'main' }, 'Entrar')))
+    h('label', { for: 'name' }, 'Tu nombre'), name, msg, h('button', { class: 'main' }, 'Entrar'), h('a', { class: 'button', href: '/instrucciones' }, 'Cómo se juega')))
 }
 function start() {
   link?.close(); view = last = null
@@ -54,7 +55,7 @@ function status(opts) {
   const p = view.public, mine = p.activePlayerId === view.playerId, who = p.players[p.activePlayerId].name
   if (!online) return 'Reconectando…'
   if (p.phase === 'LOBBY') return 'Esperando que empiece la partida en la TV'
-  if (p.phase === 'GAME_OVER') return p.winnerId === view.playerId ? '¡Ganaste la partida!' : `Ganó ${p.players[p.winnerId].name}`
+  if (p.phase === 'GAME_OVER') return p.winnerId == null ? 'La partida se terminó sin ganador' : p.winnerId === view.playerId ? '¡Ganaste la partida!' : `Ganó ${p.players[p.winnerId].name}`
   if (p.paused) return 'Partida en pausa'
   if (p.players[view.playerId].isBot) return 'Un bot está jugando por vos'
   if (view.mustDiscard) return `Tenés que descartar ${plural(view.mustDiscard, 'recurso', 'recursos')}`
@@ -126,6 +127,7 @@ function sheetContent() {
   if (sheet === 'table') return ['La mesa', true, h('div', { class: 'awards' }, awards(p.players)), p.players.map(x => h('div', { class: 'row' }, badge(x.id), h('div', { class: 'seat' }, x.name, x.isBot && ' · bot', !x.isBot && !x.connected && ' · desconectado',
     h('small', {}, [plural(x.resourceCount, 'recurso', 'recursos'), plural(x.cardCount, 'carta', 'cartas'), plural(x.lookoutsPlayed, 'vigía', 'vigías'), `travesía ${x.crossingLength}`].join(' · '))), h('small', {}, x.publicPoints + ' PV'))),
     h('h3', {}, 'Últimos sucesos'), h('ul', { class: 'log' }, p.log.slice(-12).reverse().map(e => h('li', {}, logText(e, p.players))))]
+  if (sheet === 'help') return ['Cómo se juega', true, rules()]
   if (sheet === 'costs') return ['Costos', true, COSTS.map(c => {
     const lack = Object.fromEntries(Object.entries(c.cost).map(([k, n]) => [k, n - has(k)]).filter(x => x[1] > 0)), ok = !sum(lack)
     return h('div', { class: `cost${ok ? ' ok' : ''}` }, pieceIcon(c.piece, view.playerId), h('div', {}, h('b', {}, c.name), ' ', h('small', {}, c.gives), costIcons(c.cost), h('small', { class: 'lack' }, ok ? '✓ Tenés los recursos' : `Te falta: ${resText(lack)}`)))
@@ -163,7 +165,7 @@ function render() {
       l.offer && btn('Proponer', () => open('offer')), Object.keys(l.bankRates).length > 0 && btn('Banco', () => open('bank')),
       (l.roll || l.endTurn) && h('button', { class: 'buy', disabled: !l.buyCard, onclick: () => act({ type: 'BUY_CARD' }) }, 'Comprar carta', cardBlock() && h('small', {}, cardBlock())), l.startBuild && btn('Ir a construir', { type: 'START_BUILD' }, 'main'),
       l.endTurn && !l.startBuild && btn('Terminar turno', { type: 'END_TURN' }, selected ? '' : 'main')),
-    h('nav', {}, btn(`Cartas (${view.cards.length})`, () => open('cards')), btn('Costos', () => open('costs')), btn('Mesa', () => open('table'))),
+    h('nav', {}, btn(`Cartas (${view.cards.length})`, () => open('cards')), btn('Costos', () => open('costs')), btn('Mesa', () => open('table')), btn('Ayuda', () => open('help'))),
     content && h('div', { class: 'veil', onclick: e => { if (content[1] && e.target === e.currentTarget) open(null) } }, h('section', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': content[0] },
       h('h2', {}, content[0], content[1] && h('button', { class: 'close', 'aria-label': 'Cerrar', onclick: () => open(null) }, '×')), content.slice(2))))
   const sh = app.querySelector('.sheet'); if (sh) sh.scrollTop = scroll

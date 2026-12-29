@@ -77,6 +77,7 @@ El PDF remite a un manual aparte que no está en `docs/`. Estas reglas fueron **
 - **X10** Un mismo recurso no puede estar en ambos lados de una oferta entre jugadores.
 - **X11** La carta de 2 carreteras gratis se puede jugar si es posible colocar al menos una; la que no se pueda colocar se pierde.
 - **X12** (confirmada el 2026-12-29, reemplaza parte de V2) El mayor ejército es fijo: lo gana el primero en jugar 3 caballeros y lo conserva hasta el final, aunque otro juegue más.
+- **X13** (confirmada el 2026-12-29) La TV puede terminar una partida antes de que alguien gane: queda sin ganador y no se puede reanudar.
 
 ## Fuera de alcance
 Ampliación de 5-6 jugadores, miniexpansiones y escenarios (págs. 7-12).

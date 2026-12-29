@@ -24,6 +24,10 @@ object GameEngine {
         )
     }
 
+    /** X13: la mesa deja la partida sin terminar; nadie gana. */
+    fun end(s: GameState): GameState =
+        s.copy(phase = Phase.GAME_OVER, winner = null, offers = emptyList(), pendingDiscards = emptyMap(), freeWalkways = 0)
+
     fun apply(state: GameState, actor: PlayerId, action: PlayerAction): EngineResult = try {
         val t = Transition(state, actor)
         t.run(action)

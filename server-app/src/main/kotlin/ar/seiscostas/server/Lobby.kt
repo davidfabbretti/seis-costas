@@ -2,6 +2,7 @@ package ar.seiscostas.server
 
 import ar.seiscostas.engine.GameEngine
 import ar.seiscostas.persistence.*
+import ar.seiscostas.protocol.Phase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -21,7 +22,7 @@ class Lobby(private val store: GameStore, private val cfg: Config, private val c
 
     fun saved(): List<SavedGame> = store.list().mapNotNull { id ->
         try {
-            store.load(id)?.let { s -> SavedGame(id, s.savedAt, s.seats.map { it.name }, s.state.winner != null) }
+            store.load(id)?.let { s -> SavedGame(id, s.savedAt, s.seats.map { it.name }, s.over) }
         } catch (e: Exception) { log.warn("No se puede leer la partida {}: {}", id, e.message); null }
     }
 
@@ -39,8 +40,19 @@ class Lobby(private val store: GameStore, private val cfg: Config, private val c
     }
 
     suspend fun open(id: String): GameRoom? = lock.withLock {
-        room?.takeIf { it.gameId == id } ?: store.load(id)?.let { swap(it) }
+        room?.takeIf { it.gameId == id && !it.over } ?: store.load(id)?.takeIf { !it.over }?.let { swap(it) }
     }
+
+    /** X13: termina sin ganador la partida activa o una guardada. false si no existe. */
+    suspend fun end(id: String): Boolean = lock.withLock {
+        room?.takeIf { it.gameId == id }?.let { it.finish(); return@withLock true }
+        val save = store.load(id) ?: return@withLock false
+        // savedAt no cambia: restore() lo usa para saber cuál fue la última partida jugada.
+        if (!save.over) store.save(save.copy(rev = save.rev + 1, state = GameEngine.end(save.state)))
+        true
+    }
+
+    private val SaveFile.over get() = state.phase == Phase.GAME_OVER
 
     private suspend fun swap(save: SaveFile): GameRoom {
         room?.close()

@@ -11,6 +11,8 @@ Cuatro familias de fareros se reparten un archipiélago cubierto por una bruma q
 - Intercambios entre jugadores y con el banco, cartas de desarrollo y dos logros de 2 puntos.
 - Si a alguien se le corta la conexión, vuelve a su lugar. Si tarda más de un minuto, un bot juega por él hasta que regrese.
 - La partida se guarda sola y se puede reanudar después de apagar el servidor.
+- Desde la TV se puede terminar una partida sin completarla: queda sin ganador.
+- Las instrucciones del juego están en `/instrucciones`, en el menú de la TV y en «Ayuda» en el celular.
 - Funciona sin internet dentro de la red de casa.
 
 ## Jugar en casa
@@ -64,4 +66,4 @@ Seis Costas es un juego original del género de colonización y comercio. El nom
 
 El código, incluidos los dibujos que genera, se publica bajo la [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). Quien lo modifique y lo distribuya u ofrezca por internet tiene que publicar sus cambios con la misma licencia.
 
-El nombre «Seis Costas» y los materiales de identidad (`docs/identidad.md`, `docs/diseno/`, `web-client/intro.mp4`, `web-client/islas.jpg` y `web-client/bruma.png`) no están incluidos: todos los derechos reservados. Una versión modificada tiene que usar otro nombre.
+El nombre «Seis Costas» y los materiales de identidad (`docs/identidad.md`, `docs/diseno/`, `web-client/bienvenida.mp4`, `web-client/faros.jpg` y `web-client/bruma.png`) no están incluidos: todos los derechos reservados. Una versión modificada tiene que usar otro nombre.

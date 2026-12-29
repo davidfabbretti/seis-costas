@@ -141,6 +141,20 @@ class GameRoomTest {
         assertNotNull(store.last!!.state.winner)
     }
 
+    @Test fun `X13 terminar deja la partida sin ganador y nadie sigue jugando`() = runBlocking<Unit> {
+        val t = table(1); val p = t.phones[0]
+        t.room.cmd(t.tv, Pause); t.tv.drain(); p.drain()
+        store.broken = true; assertFailsWith<IOException> { t.room.finish() }; assertFalse(t.room.over)
+        store.broken = false; t.room.finish()
+        val v = t.tv.tvView()
+        assertEquals(Triple(Phase.GAME_OVER, null, false), Triple(v.phase, v.winnerId, v.paused))
+        val mine = (p.drain().last() as StateMessage).view as PrivatePlayerState
+        assertEquals(LegalActions() to 0, mine.legal to mine.mustDiscard)
+        assertEquals("GAME_OVER", t.room.code(p, Roll))
+        val rev = store.last!!.rev; now += 500_000; t.room.tick(); t.room.finish()
+        assertEquals(rev, store.last!!.rev)
+    }
+
     @Test fun `una partida cerrada no acepta conexiones, comandos ni guardados`() = runBlocking<Unit> {
         val t = table(4); val p = t.phones[store.last!!.state.active]
         t.room.close(); val rev = store.last!!.rev

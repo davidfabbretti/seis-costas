@@ -27,6 +27,7 @@ const ERRORS = {
   PAUSED: 'La partida está en pausa.', STORAGE_ERROR: 'El servidor no pudo guardar. Probá de nuevo.', SEAT_TAKEN_BY_BOT: 'Un bot tiene tu asiento.',
   SEATS_EMPTY: 'Faltan ocupar asientos.', BAD_CODE: 'El código no es correcto.', TOO_MANY_ATTEMPTS: 'Demasiados intentos. Esperá un minuto.',
   NO_SEAT: 'La partida ya empezó o está completa.', BAD_NAME: 'Escribí un nombre de hasta 16 letras.', CANNOT_OPEN: 'No se pudo abrir la partida.',
+  CANNOT_END: 'No se pudo terminar la partida.', NOT_FOUND: 'Esa partida ya no está disponible.',
 }
 export const errorText = c => ERRORS[c] ?? `No se pudo completar (${c}).`
 

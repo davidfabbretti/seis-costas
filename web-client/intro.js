@@ -1,8 +1,9 @@
-// Bienvenida de la TV: la bruma se abre, aparece el título y queda la foto de las islas de fondo.
+// Bienvenida de la TV: la bruma se abre, aparece el título mientras se encienden los faros y queda la foto de fondo.
 import { h } from './common.js'
 
 const TITLE_AT = 4.6 // segundos: las islas ya están a la vista
-let done = false, video, timer
+let done = location.hash === '#menu', video, timer // al volver de las instrucciones no se repite
+if (done) history.replaceState(null, '', location.pathname)
 const root = document.body
 
 function reveal() {
@@ -21,7 +22,7 @@ export function welcome() {
   if (done || video) return
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return reveal()
   root.classList.add('intro')
-  video = h('video', { src: '/assets/intro.mp4', preload: 'auto', playsinline: true, 'aria-hidden': 'true' })
+  video = h('video', { src: '/assets/bienvenida.mp4', preload: 'auto', playsinline: true, 'aria-hidden': 'true' })
   video.muted = true // sin esto los navegadores no lo arrancan solo
   video.addEventListener('timeupdate', () => { if (video?.currentTime >= TITLE_AT) reveal() })
   video.addEventListener('ended', () => { reveal(); video?.classList.add('gone'); setTimeout(drop, 1500) })

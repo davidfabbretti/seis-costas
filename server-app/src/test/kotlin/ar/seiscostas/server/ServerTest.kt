@@ -79,15 +79,29 @@ class ServerTest {
         }
     }
 
+    @Test fun `X13 la TV termina una partida abierta o guardada y ya no se reanuda`() = server { c ->
+        val tv = c.pair()
+        suspend fun end(id: String, t: String? = tv) = c.json("/api/games/$id/end", "{}", t).status
+        suspend fun open() = c.get("/api/games") { bearerAuth(tv) }.read<List<SavedGame>>().filter { !it.finished }.map { it.gameId }
+        val old = c.json("/api/games", "{}", tv).read<GameResponse>(); val now = c.json("/api/games", "{}", tv).read<GameResponse>()
+        assertEquals(HttpStatusCode.Unauthorized, end(old.gameId, null))
+        assertEquals(HttpStatusCode.NotFound, end("nada"))
+        assertEquals(HttpStatusCode.Conflict, end("..%2Fx"))
+        assertEquals(HttpStatusCode.OK, end(old.gameId)); assertEquals(listOf(now.gameId), open())
+        assertEquals(HttpStatusCode.OK, end(now.gameId)); assertEquals(HttpStatusCode.OK, end(now.gameId)); assertEquals(emptyList(), open())
+        for (g in listOf(old, now)) assertEquals(HttpStatusCode.NotFound, c.json("/api/games", """{"resume":"${g.gameId}"}""", tv).status)
+        assertEquals(HttpStatusCode.Conflict, c.json("/api/join", """{"joinCode":"${now.joinCode}","name":"Ana"}""").status)
+    }
+
     @Test fun `sirve los clientes web y nada más`() = server { c ->
-        for (p in listOf("/", "/tv", "/j/ABC234", "/assets/style.css", "/assets/common.js", "/assets/board.js", "/assets/phone.js", "/assets/tv.js", "/assets/fx.js", "/assets/intro.js", "/assets/intro.mp4", "/assets/islas.jpg", "/assets/bruma.png"))
+        for (p in listOf("/", "/tv", "/j/ABC234", "/assets/style.css", "/assets/common.js", "/assets/board.js", "/assets/phone.js", "/assets/tv.js", "/assets/fx.js", "/assets/intro.js", "/assets/bienvenida.mp4", "/assets/faros.jpg", "/assets/bruma.png", "/instrucciones", "/assets/help.js", "/assets/rules.js"))
             assertEquals(HttpStatusCode.OK, c.get(p).status, p)
         for (p in listOf("/assets/logback.xml", "/assets/..%2Flogback.xml")) assertEquals(HttpStatusCode.NotFound, c.get(p).status, p)
     }
 
     @Test fun `el video se entrega por tramos, como piden Safari y las TV`() = server { c ->
-        val all = c.get("/assets/intro.mp4").readRawBytes()
-        suspend fun part(r: String) = c.get("/assets/intro.mp4") { header(HttpHeaders.Range, r) }
+        val all = c.get("/assets/bienvenida.mp4").readRawBytes()
+        suspend fun part(r: String) = c.get("/assets/bienvenida.mp4") { header(HttpHeaders.Range, r) }
         val r = part("bytes=0-1")
         assertEquals(HttpStatusCode.PartialContent, r.status)
         assertEquals("bytes 0-1/${all.size}", r.headers[HttpHeaders.ContentRange])

@@ -80,6 +80,7 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
         get("/") { call.asset("index.html") }
         get("/j/{joinCode}") { call.asset("index.html") }
         get("/tv") { call.asset("tv.html") }
+        get("/instrucciones") { call.asset("help.html") }
         get("/assets/{file}") { call.asset(call.parameters["file"].orEmpty()) }
 
         post("/api/tv/pair") {
@@ -104,6 +105,16 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
             val qr = QrCode.encodeText(url, QrCode.Ecc.MEDIUM)
             val rows = (0 until qr.size).map { y -> String(CharArray(qr.size) { x -> if (qr.getModule(x, y)) '1' else '0' }) }
             call.respond(GameResponse(room.gameId, room.joinCode, url, rows))
+        }
+
+        post("/api/games/{id}/end") {
+            if (!call.isTv()) return@post
+            val done = try { withContext(Dispatchers.IO) { lobby.end(call.parameters["id"].orEmpty()) } } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                call.application.log.warn("No se pudo terminar la partida", e)
+                return@post call.fail(HttpStatusCode.Conflict, "CANNOT_END")
+            }
+            if (done) call.respond(HttpStatusCode.OK, emptyMap<String, String>()) else call.fail(HttpStatusCode.NotFound, "NOT_FOUND")
         }
 
         post("/api/join") {
@@ -148,7 +159,8 @@ private val ASSETS = mapOf(
     "index.html" to ContentType.Text.Html, "tv.html" to ContentType.Text.Html, "style.css" to ContentType.Text.CSS,
     "common.js" to ContentType.Text.JavaScript, "board.js" to ContentType.Text.JavaScript,
     "phone.js" to ContentType.Text.JavaScript, "tv.js" to ContentType.Text.JavaScript, "fx.js" to ContentType.Text.JavaScript,
-    "intro.js" to ContentType.Text.JavaScript, "intro.mp4" to ContentType.Video.MP4, "islas.jpg" to ContentType.Image.JPEG,
+    "help.html" to ContentType.Text.Html, "help.js" to ContentType.Text.JavaScript, "rules.js" to ContentType.Text.JavaScript,
+    "intro.js" to ContentType.Text.JavaScript, "bienvenida.mp4" to ContentType.Video.MP4, "faros.jpg" to ContentType.Image.JPEG,
     "bruma.png" to ContentType.Image.PNG,
 )
 
