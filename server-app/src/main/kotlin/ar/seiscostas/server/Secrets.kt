@@ -40,6 +40,7 @@ private val INTERNAL = Regex("(10|127)\\..*|192\\.168\\..*|172\\.(1[6-9]|2\\d|3[
 /**
  * Dirección de la persona según X-Forwarded-For. Cada proxy agrega su tramo al final y los primeros los puede inventar
  * el cliente, así que se lee de atrás para adelante salteando los proxies propios, que tienen direcciones internas.
+ * El primer proxy tiene que pisar la cabecera (deploy/nginx.conf); si no, alguien de la red interna podría falsearla.
  */
 fun clientOf(forwardedFor: List<String>): String? {
     val hops = forwardedFor.flatMap { it.split(',') }.map { it.trim() }.filter { it.isNotEmpty() }
