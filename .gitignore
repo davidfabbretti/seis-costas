@@ -1,0 +1,7 @@
+.gradle/
+.kotlin/
+build/
+.DS_Store
+.remember/
+# Reglamento de terceros: se consulta localmente, no se distribuye.
+docs/*.pdf
