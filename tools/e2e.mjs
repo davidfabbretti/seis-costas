@@ -1,0 +1,89 @@
+// Prueba los clientes web en Chrome real: la TV crea la partida y el celular juega tocando la pantalla.
+// Uso: node tools/e2e.mjs <url> <códigoTV> <carpeta de capturas>
+import { spawn } from 'node:child_process'
+import { mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+const [base, code, out] = process.argv.slice(2), sleep = ms => new Promise(r => setTimeout(r, ms))
+const profile = mkdtempSync(join(tmpdir(), 'sc-')), port = Number(process.env.CDP_PORT ?? 19333)
+const chrome = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' })
+const end = c => { chrome.once('exit', () => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }) } catch {} process.exit(c) }); chrome.kill() }
+setTimeout(() => { console.error('FALLA: se agotó el tiempo'); end(1) }, 90_000)
+process.on('unhandledRejection', e => { console.error('FALLA:', e); end(1) })
+const errors = []
+async function page(url, width, height, mobile) {
+  let t
+  for (let i = 0; !t && i < 50; i++) try { t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json() } catch { await sleep(100) }
+  const ws = new WebSocket(t.webSocketDebuggerUrl), wait = new Map(); let n = 0
+  await new Promise(r => ws.onopen = r)
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data)
+    if (m.id) { wait.get(m.id)(m.result ?? m); wait.delete(m.id) }
+    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text)
+    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error' && !/favicon/.test(m.params.entry.url ?? '')) errors.push(m.params.entry.text)
+  }
+  const cdp = (method, params = {}) => new Promise(r => { wait.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })) })
+  await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Page.enable')
+  await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile })
+  await cdp('Page.navigate', { url })
+  const ev = async x => (await cdp('Runtime.evaluate', { expression: `(()=>{${x}})()`, returnByValue: true })).result?.value
+  const until = async (x, what) => { for (let i = 0; i < 100; i++) { if (await ev(`return !!(${x})`)) return; await sleep(80) } throw new Error('No apareció: ' + what) }
+  return {
+    cdp, ev, until,
+    click: text => ev(`const b=[...document.querySelectorAll('button')].filter(b=>!b.disabled&&b.textContent.startsWith(${JSON.stringify(text)})).pop();b?.click();return !!b`),
+    shot: async f => writeFileSync(join(out, f + '.png'), Buffer.from((await cdp('Page.captureScreenshot')).data, 'base64')),
+  }
+}
+const tv = await page(base + '/tv', 1920, 1080, false)
+await tv.until(`document.querySelector('#code')`, 'emparejar')
+await tv.ev(`document.querySelector('#code').value=${JSON.stringify(code)};document.querySelector('form').requestSubmit()`)
+await tv.until(`document.querySelector('#new')`, 'menú'); await tv.click('Partida nueva')
+await tv.until(`document.querySelector('.url')`, 'lobby')
+const url = await tv.ev(`return document.querySelector('.url').textContent`)
+const ph = await page(base + new URL(url).pathname, 390, 844, true)
+await ph.until(`document.querySelector('#name')`, 'entrar'); await ph.shot('celular-entrar')
+await ph.ev(`document.querySelector('#name').value='<b>Ana</b>';document.querySelector('form').requestSubmit()`)
+await ph.until(`document.querySelector('.hand')`, 'mano')
+await tv.shot('tv-lobby')
+for (const i of [1, 2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
+await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar'); await tv.click('Empezar')
+
+const seen = new Set(), snap = async k => { if (!seen.has(k)) { seen.add(k); await ph.shot('celular-' + k) } }
+const touch = async () => {
+  const p = await ph.ev(`const t=[...document.querySelectorAll('.target')];if(!t.length)return null;const v=t.filter(x=>!x.classList.contains('edge')),q=(v.length?v:t),r=q[Math.floor(Math.random()*q.length)].getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]`)
+  if (!p) return false
+  for (const type of ['mousePressed', 'mouseReleased']) await ph.cdp('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: 'left', clickCount: 1 })
+  return ph.ev(`return !!document.querySelector('.target.on')`)
+}
+let reloaded = false, wide = 0, offered = false
+const stop = Date.now() + 60_000
+while (Date.now() < stop) {
+  const st = await ph.ev(`return {s:document.querySelector('.status')?.textContent??'',sheet:document.querySelector('.sheet h2')?.textContent,w:document.documentElement.scrollWidth,offer:!!document.querySelector('.offer')}`)
+  wide = Math.max(wide, st.w)
+  if (/Gan/.test(st.s)) break
+  if (st.sheet?.startsWith('Descartar')) {
+    await snap('descarte'); await ph.ev(`const b=[...document.querySelectorAll('.step button[aria-label^=Agregar]:not([disabled])')];b[Math.floor(Math.random()*b.length)]?.click()`); await ph.click('Descartar')
+  } else if (st.sheet?.startsWith('Robar')) { await snap('robar'); await ph.ev(`document.querySelector('.sheet button.row').click()`) }
+  else if (st.offer) { await snap('oferta'); await ph.click('Aceptar') || await ph.click('Rechazar') || await ph.click('Cancelar oferta') }
+  else if (/intercambiar/.test(st.s) && !offered && await ph.click('Proponer')) {
+    offered = true
+    await ph.ev(`document.querySelector('.steps button[aria-label^=Agregar]:not([disabled])').click()`)
+    await ph.ev(`[...document.querySelectorAll('.steps')][1].querySelector('button[aria-label^=Agregar]:not([disabled])').click()`)
+    await snap('proponer'); await ph.ev(`document.querySelector('.sheet > .main').click()`)
+  } else if (await touch()) { await snap(/refugio/.test(st.s) ? 'fundar' : /Bruma/.test(st.s) ? 'bruma' : 'construir'); await ph.ev(`document.querySelector('.actions .main')?.click()`) }
+  else if (!(await ph.click('Tirar los dados') || await ph.click('Ir a construir') || await ph.click('Comprar carta') || await ph.click('Terminar turno')) && !reloaded && /Juega/.test(st.s) && seen.size >= 3) {
+    reloaded = true; await tv.shot('tv-partida'); await ph.click('Mesa'); await ph.shot('celular-mesa')
+    await ph.cdp('Page.reload'); await ph.until(`document.querySelector('.hand')`, 'mano tras recargar')
+  }
+  await sleep(25)
+}
+const status = await tv.ev(`return document.querySelector('.status').textContent`)
+await tv.shot('tv-final'); await ph.shot('celular-final')
+const problems = [...new Set(errors)]
+if (!/Ganó/.test(status)) problems.push('La partida no terminó: ' + status)
+if (await ph.ev(`return /\\[object|null|undefined|NaN/.test(document.body.innerText)`)) problems.push('Texto interno visible en el celular')
+if (wide > 390) problems.push(`El celular se desborda a lo ancho: ${wide}px`)
+if (!reloaded) problems.push('No se probó la recarga')
+if (await tv.ev(`return !!document.querySelector('.player b b')`)) problems.push('El nombre se interpretó como HTML')
+console.log(problems.length ? 'FALLA\n' + problems.join('\n') : `OK: ${status}`, '| pantallas:', [...seen].join(', '))
+end(problems.length ? 1 : 0)

@@ -77,14 +77,10 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
     routing {
         get("/health") { call.respondText("ok") }
 
-        // El cliente del celular llega en la Fase 3.
-        get("/j/{joinCode}") {
-            call.respondText(
-                "<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
-                    "<title>Seis Costas</title><h1>Seis Costas</h1><p>El mando para el celular está en construcción.</p>",
-                ContentType.Text.Html,
-            )
-        }
+        get("/") { call.asset("index.html") }
+        get("/j/{joinCode}") { call.asset("index.html") }
+        get("/tv") { call.asset("tv.html") }
+        get("/assets/{file}") { call.asset(call.parameters["file"].orEmpty()) }
 
         post("/api/tv/pair") {
             val req = call.body<PairRequest>() ?: return@post
@@ -146,6 +142,23 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
             }
         }
     }
+}
+
+private val ASSETS = mapOf(
+    "index.html" to ContentType.Text.Html, "tv.html" to ContentType.Text.Html, "style.css" to ContentType.Text.CSS,
+    "common.js" to ContentType.Text.JavaScript, "board.js" to ContentType.Text.JavaScript,
+    "phone.js" to ContentType.Text.JavaScript, "tv.js" to ContentType.Text.JavaScript,
+)
+
+/** Solo se sirven los archivos de la lista. */
+private suspend fun ApplicationCall.asset(name: String) {
+    val type = ASSETS[name] ?: return fail(HttpStatusCode.NotFound, "NOT_FOUND")
+    val bytes = withContext(Dispatchers.IO) { Config::class.java.getResourceAsStream("/web/$name")!!.use { it.readBytes() } }
+    response.header(HttpHeaders.CacheControl, "no-cache")
+    response.header("Content-Security-Policy", "default-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'")
+    response.header("X-Content-Type-Options", "nosniff")
+    response.header("Referrer-Policy", "no-referrer")
+    respondBytes(bytes, type.withCharset(Charsets.UTF_8))
 }
 
 private fun decode(f: Frame.Text): ClientMessage? =

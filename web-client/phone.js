@@ -1,0 +1,158 @@
+import { RES, KINDS, CARDS, h, mount, plural, toast, api, storage, connect, logText, resText } from './common.js'
+import { createBoard, resIcon, badge } from './board.js'
+
+const app = document.getElementById('app'), KEY = 'seis-costas'
+const urlCode = location.pathname.match(/^\/j\/([^/]+)/)?.[1]?.toUpperCase() ?? ''
+let me = storage.get(KEY), link, view, online = false, selected = null, sheet = null, draft = {}, turnSeen
+const board = createBoard('Tablero de la partida')
+
+function joinScreen(error) {
+  let busy = false
+  const code = h('input', { id: 'code', value: urlCode, maxlength: 6, autocapitalize: 'characters', autocomplete: 'off', required: true })
+  const name = h('input', { id: 'name', maxlength: 16, autocomplete: 'nickname', required: true, value: storage.get('nombre') ?? '' })
+  const msg = h('p', { class: 'error', role: 'alert' }, error ?? '')
+  mount(app, h('form', {
+    class: 'join', onsubmit: async e => {
+      e.preventDefault(); if (busy) return; busy = true
+      try {
+        const r = await api('/api/join', { joinCode: code.value, name: name.value })
+        me = { ...r, joinCode: code.value.trim().toUpperCase() }; storage.set(KEY, me); storage.set('nombre', name.value.trim()); start()
+      } catch (x) { msg.textContent = x.message } finally { busy = false }
+    },
+  }, h('h1', {}, 'Seis Costas'), h('p', {}, 'Tu celular es tu mano privada y tu mando.'),
+    !urlCode && [h('label', { for: 'code' }, 'Código de la partida'), code],
+    h('label', { for: 'name' }, 'Tu nombre'), name, msg, h('button', { class: 'main' }, 'Entrar')))
+}
+function start() {
+  link?.close(); view = null
+  mount(app, h('p', { class: 'center' }, 'Conectando…'))
+  link = connect({
+    ...me, role: 'PLAYER', token: me.playerToken,
+    onState: v => { view = v; online = true; render() },
+    onStatus: ok => { online = ok; if (view) render() },
+    onFatal: code => {
+      if (code === 4409) mount(app, h('div', { class: 'center' }, h('p', {}, 'Abriste la partida en otra pestaña o dispositivo.'), h('button', { class: 'main', onclick: start }, 'Usar este')))
+      else { storage.del(KEY); me = null; joinScreen('Tu lugar en esa partida ya no existe.') }
+    },
+  })
+}
+const act = a => { selected = null; sheet = null; draft = {}; link.act(a); render() }
+const open = (name, d = {}) => { sheet = name; draft = d; render() }
+
+function options() {
+  const l = view.legal, ph = view.public.phase, setup = ph.startsWith('SETUP')
+  const o = (ids, at, label, f) => ids.map(id => ({ at, id, label, action: f(id) }))
+  return [
+    ...o(l.shelters, 'vertex', 'Fundar refugio', vertexId => ({ type: setup ? 'PLACE_SHELTER' : 'BUILD_SHELTER', vertexId })),
+    ...o(l.lighthouses, 'vertex', 'Levantar faro', vertexId => ({ type: 'BUILD_LIGHTHOUSE', vertexId })),
+    ...o(l.walkways, 'edge', 'Tender pasarela', edgeId => ({ type: setup ? 'PLACE_WALKWAY' : 'BUILD_WALKWAY', edgeId })),
+    ...o(l.hexes, 'hex', 'Mover la Bruma acá', hexId => ({ type: 'MOVE_MIST', hexId })),
+  ]
+}
+function status(opts) {
+  const p = view.public, mine = p.activePlayerId === view.playerId, who = p.players[p.activePlayerId].name
+  if (!online) return 'Reconectando…'
+  if (p.phase === 'LOBBY') return 'Esperando que empiece la partida en la TV'
+  if (p.phase === 'GAME_OVER') return p.winnerId === view.playerId ? '¡Ganaste la partida!' : `Ganó ${p.players[p.winnerId].name}`
+  if (p.paused) return 'Partida en pausa'
+  if (p.players[view.playerId].isBot) return 'Un bot está jugando por vos'
+  if (view.mustDiscard) return `Tenés que descartar ${plural(view.mustDiscard, 'recurso', 'recursos')}`
+  if (p.phase === 'DISCARD') return 'Esperando los descartes'
+  if (!mine) return `Juega ${who}`
+  return { SETUP_SHELTER: 'Elegí dónde fundar un refugio', SETUP_WALKWAY: 'Elegí una pasarela junto al refugio', PRE_ROLL: 'Es tu turno: tirá los dados', MOVE_MIST: 'Elegí a dónde va la Bruma', STEAL: 'Elegí a quién robarle', TRADE: 'Podés intercambiar', BUILD: opts.length ? 'Tocá el mapa para construir' : 'No te alcanza para construir en el mapa' }[p.phase]
+}
+const chips = r => h('span', { class: 'chips' }, KINDS.filter(k => r[k]).map(k => h('span', { class: 'chip', vars: { '--c': RES[k].c } }, resIcon(k), h('b', {}, String(r[k])), h('span', { class: 'sr' }, RES[k].name))))
+
+function stepper(key, max) {
+  const d = draft[key] ??= {}
+  const set = (k, n) => { d[k] = n; if (!n) delete d[k]; render() }
+  return h('div', { class: 'steps' }, KINDS.map(k => h('div', { class: 'step', vars: { '--c': RES[k].c } }, resIcon(k), h('span', {}, RES[k].name),
+    h('button', { type: 'button', 'aria-label': `Quitar ${RES[k].name}`, disabled: !d[k], onclick: () => set(k, d[k] - 1) }, '−'),
+    h('b', {}, String(d[k] ?? 0)),
+    h('button', { type: 'button', 'aria-label': `Agregar ${RES[k].name}`, disabled: (d[k] ?? 0) >= max(k), onclick: () => set(k, (d[k] ?? 0) + 1) }, '+'))))
+}
+const sum = o => Object.values(o ?? {}).reduce((a, b) => a + b, 0)
+const choose = (key, items) => h('div', { class: 'choose' }, items.map(([v, label, r]) => h('button', { type: 'button', class: draft[key] === v ? 'on' : '', 'aria-pressed': String(draft[key] === v), vars: r && { '--c': RES[r].c }, onclick: () => { draft[key] = v; render() } }, r && resIcon(r), label)))
+
+function sheetContent() {
+  const p = view.public, l = view.legal, has = k => view.hand[k] ?? 0
+  if (view.mustDiscard) {
+    const n = sum(draft.discard)
+    return ['Descartar', false, h('p', {}, `Elegí ${view.mustDiscard}. Llevás ${n}.`), stepper('discard', k => n < view.mustDiscard ? has(k) : 0),
+      h('button', { class: 'main', disabled: n !== view.mustDiscard, onclick: () => act({ type: 'DISCARD', resources: draft.discard }) }, 'Descartar')]
+  }
+  if (l.stealTargets.length) return ['Robar un recurso', false,
+    l.stealTargets.map(i => h('button', { class: 'row', onclick: () => act({ type: 'STEAL', targetId: i }) }, badge(i), p.players[i].name, h('small', {}, plural(p.players[i].resourceCount, 'recurso', 'recursos')))),
+    h('button', { class: 'quiet', onclick: () => act({ type: 'STEAL', targetId: null }) }, 'No robar')]
+  if (sheet === 'bank') {
+    if (!Object.keys(l.bankRates).length) return null
+    if (!l.bankRates[draft.give]) draft.give = Object.keys(l.bankRates)[0]
+    if (draft.get === draft.give) draft.get = null
+    return ['Cambiar con el banco', true, h('h3', {}, 'Entregás'), choose('give', Object.entries(l.bankRates).map(([k, n]) => [k, `${n} ${RES[k].name}`, k])),
+      h('h3', {}, 'Recibís'), choose('get', KINDS.filter(k => k !== draft.give && p.bank[k] > 0).map(k => [k, `1 ${RES[k].name}`, k])),
+      h('button', { class: 'main', disabled: !draft.get, onclick: () => act({ type: 'BANK_TRADE', give: draft.give, get: draft.get }) }, 'Cambiar')]
+  }
+  if (sheet === 'offer') {
+    if (!l.offer) return null
+    const mine = p.activePlayerId === view.playerId
+    draft.to ??= mine ? 'all' : p.activePlayerId
+    return ['Proponer intercambio', true, h('h3', {}, 'Entregás'), stepper('give', k => draft.want?.[k] ? 0 : has(k)), h('h3', {}, 'Pedís'), stepper('want', k => draft.give?.[k] ? 0 : 9),
+      h('h3', {}, 'A quién'), mine ? choose('to', [['all', 'Toda la mesa'], ...p.players.filter(x => x.id !== view.playerId).map(x => [x.id, x.name])]) : h('p', {}, p.players[p.activePlayerId].name),
+      h('button', { class: 'main', disabled: !sum(draft.give) || !sum(draft.want), onclick: () => act({ type: 'OFFER_CREATE', to: draft.to === 'all' ? null : draft.to, give: draft.give, want: draft.want }) }, 'Proponer')]
+  }
+  if (sheet === 'cards') return ['Tus cartas', true, !view.cards.length && h('p', {}, 'Todavía no tenés cartas.'),
+    view.cards.map(c => h('div', { class: 'card' }, h('div', {}, h('b', {}, CARDS[c.kind][0]), h('p', {}, CARDS[c.kind][1]),
+      c.kind !== 'LEGEND' && c.boughtOnTurn === p.turn && h('small', {}, 'Comprada este turno: se juega desde el próximo.')),
+      c.playable && h('button', { onclick: () => c.kind === 'SALVAGE' || c.kind === 'SEA_TOLL' ? open('play', { card: c }) : act({ type: 'PLAY_CARD', cardId: c.id }) }, 'Jugar')))]
+  if (sheet === 'play') {
+    const c = view.cards.find(x => x.id === draft.card.id && x.playable); if (!c) return null
+    if (c.kind === 'SEA_TOLL') return [CARDS[c.kind][0], true, h('p', {}, CARDS[c.kind][1]), choose('res', KINDS.map(k => [k, RES[k].name, k])),
+      h('button', { class: 'main', disabled: !draft.res, onclick: () => act({ type: 'PLAY_CARD', cardId: c.id, resource: draft.res }) }, 'Reclamar')]
+    const n = sum(draft.take)
+    return [CARDS[c.kind][0], true, h('p', {}, CARDS[c.kind][1]), stepper('take', k => n < 2 ? p.bank[k] ?? 0 : 0),
+      h('button', { class: 'main', disabled: n !== 2, onclick: () => act({ type: 'PLAY_CARD', cardId: c.id, resources: draft.take }) }, 'Tomar')]
+  }
+  if (sheet === 'table') return ['La mesa', true, p.players.map(x => h('div', { class: 'row' }, badge(x.id), h('span', {}, x.name, x.isBot && ' · bot', !x.isBot && !x.connected && ' · desconectado'),
+    h('small', {}, [x.publicPoints + ' PV', plural(x.resourceCount, 'recurso', 'recursos'), plural(x.cardCount, 'carta', 'cartas'), plural(x.lookoutsPlayed, 'vigía', 'vigías')].join(' · '), x.hasGreatCrossing && ' · Gran travesía', x.hasCoastGuard && ' · Guardia costera'))),
+    h('h3', {}, 'Últimos sucesos'), h('ul', { class: 'log' }, p.log.slice(-12).reverse().map(e => h('li', {}, logText(e, p.players)))),
+    h('h3', {}, 'Costos'), [['Pasarela', { REED: 1, CORAL: 1 }], ['Refugio', { REED: 1, CORAL: 1, SALT: 1, KELP: 1 }], ['Faro', { SLATE: 3, KELP: 2 }], ['Carta', { SLATE: 1, SALT: 1, KELP: 1 }]].map(([n, r]) => h('div', { class: 'row' }, n, chips(r)))]
+  return null
+}
+
+function render() {
+  if (!view) return
+  const p = view.public, l = view.legal, self = p.players[view.playerId], opts = online ? options() : []
+  if (selected && !opts.some(o => o.at === selected.at && o.id === selected.id && o.label === selected.label)) selected = null
+  const turnKey = `${p.turn}-${p.activePlayerId}-${p.phase === 'PRE_ROLL'}`
+  if (turnKey !== turnSeen && p.phase === 'PRE_ROLL' && p.activePlayerId === view.playerId && !p.paused) navigator.userActivation?.hasBeenActive && navigator.vibrate?.(120)
+  turnSeen = turnKey
+
+  board.update(p.board, opts, selected, o => { selected = o; render() })
+  const content = online ? sheetContent() : null
+  if (!content && sheet) { sheet = null; draft = {} }
+  const offers = p.offers.filter(o => o.from === view.playerId || ((o.to === null || o.to === view.playerId) && !o.rejectedBy.includes(view.playerId)))
+  const btn = (label, a, cls = '') => h('button', { class: cls, onclick: typeof a === 'function' ? a : () => act(a) }, label)
+  const scroll = app.querySelector('.sheet')?.scrollTop ?? 0
+
+  mount(app, 
+    h('header', {}, badge(view.playerId), h('b', { class: 'name' }, self.name), h('span', { class: 'pv' }, `${view.totalPoints} PV`), p.dice.length > 0 && h('span', { class: 'dice', 'aria-label': `Dados: ${p.dice.join(' y ')}` }, p.dice.map(d => h('i', {}, String(d))))),
+    h('p', { class: `status${p.activePlayerId === view.playerId && online && !p.paused && p.phase !== 'LOBBY' ? ' mine' : ''}`, role: 'status' }, status(opts), p.remainingMs != null && view.mustDiscard > 0 && ` (${Math.ceil(p.remainingMs / 1000)} s)`),
+    h('div', { class: 'map' }, board.svg),
+    online && !p.paused && offers.map(o => o.from === view.playerId
+      ? h('div', { class: 'offer' }, h('p', {}, `Ofrecés ${resText(o.give)} por ${resText(o.want)}. Rechazos: ${o.rejectedBy.length}.`), h('div', { class: 'btns' }, btn('Cancelar oferta', { type: 'OFFER_CANCEL', offerId: o.id })))
+      : h('div', { class: 'offer' }, h('p', {}, h('b', {}, p.players[o.from].name), ' te propone'), h('div', { class: 'deal' }, h('span', {}, 'Recibís', chips(o.give)), h('span', {}, 'Entregás', chips(o.want))),
+        h('div', { class: 'btns' }, h('button', { class: 'main', disabled: !Object.entries(o.want).every(([k, n]) => (view.hand[k] ?? 0) >= n), onclick: () => act({ type: 'OFFER_ACCEPT', offerId: o.id }) }, 'Aceptar'), btn('Rechazar', { type: 'OFFER_REJECT', offerId: o.id })))),
+    h('div', { class: 'hand', 'aria-label': 'Tus recursos' }, KINDS.map(k => h('div', { class: view.hand[k] ? '' : 'none', vars: { '--c': RES[k].c } }, resIcon(k), h('b', {}, String(view.hand[k] ?? 0)), h('small', {}, RES[k].name)))),
+    h('div', { class: 'btns actions' },
+      selected && btn(selected.label, selected.action, 'main'),
+      l.roll && btn('Tirar los dados', { type: 'ROLL' }, 'main'),
+      l.offer && btn('Proponer', () => open('offer')), Object.keys(l.bankRates).length > 0 && btn('Banco', () => open('bank')),
+      l.buyCard && btn('Comprar carta', { type: 'BUY_CARD' }), l.startBuild && btn('Ir a construir', { type: 'START_BUILD' }, 'main'),
+      l.endTurn && !l.startBuild && btn('Terminar turno', { type: 'END_TURN' }, selected ? '' : 'main')),
+    h('nav', {}, btn(`Cartas (${view.cards.length})`, () => open('cards')), btn('Mesa', () => open('table'))),
+    content && h('div', { class: 'veil', onclick: e => { if (content[1] && e.target === e.currentTarget) open(null) } }, h('section', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': content[0] },
+      h('h2', {}, content[0], content[1] && h('button', { class: 'close', 'aria-label': 'Cerrar', onclick: () => open(null) }, '×')), content.slice(2))))
+  const sh = app.querySelector('.sheet'); if (sh) sh.scrollTop = scroll
+}
+
+if (me && (!urlCode || me.joinCode === urlCode)) start(); else joinScreen()

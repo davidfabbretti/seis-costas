@@ -79,6 +79,12 @@ class ServerTest {
         }
     }
 
+    @Test fun `sirve los clientes web y nada más`() = server { c ->
+        for (p in listOf("/", "/tv", "/j/ABC234", "/assets/style.css", "/assets/common.js", "/assets/board.js", "/assets/phone.js", "/assets/tv.js"))
+            assertEquals(HttpStatusCode.OK, c.get(p).status, p)
+        for (p in listOf("/assets/logback.xml", "/assets/..%2Flogback.xml")) assertEquals(HttpStatusCode.NotFound, c.get(p).status, p)
+    }
+
     @Test fun `limita los intentos de adivinar códigos`() = server { c ->
         repeat(10) { assertEquals(HttpStatusCode.Forbidden, c.json("/api/tv/pair", """{"code":"NO$it"}""").status) }
         assertEquals(HttpStatusCode.TooManyRequests, c.json("/api/tv/pair", """{"code":"FARO22"}""").status)

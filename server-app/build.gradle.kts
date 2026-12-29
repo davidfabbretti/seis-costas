@@ -18,3 +18,4 @@ dependencies {
     testImplementation("io.ktor:ktor-client-websockets:$ktor")
 }
 application { mainClass = "ar.seiscostas.server.MainKt" }
+tasks.processResources { from(rootProject.file("web-client")) { into("web") } }

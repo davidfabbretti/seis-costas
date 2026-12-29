@@ -1,0 +1,74 @@
+import { h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
+import { createBoard, badge } from './board.js'
+
+const app = document.getElementById('app'), KEY = 'seis-costas-tv'
+let token = storage.get(KEY), game, link, view, online = false, menu = false
+const board = createBoard('Tablero de la partida')
+const btn = (label, f, cls = '', id) => h('button', { class: cls, onclick: f, id }, label)
+const focus = () => app.querySelector('button.main, input, button')?.focus()
+
+function pair(error) {
+  const code = h('input', { id: 'code', autocomplete: 'off', required: true })
+  mount(app, h('form', {
+    class: 'join', onsubmit: async e => {
+      e.preventDefault()
+      try { token = (await api('/api/tv/pair', { code: code.value })).tvToken; storage.set(KEY, token); home() } catch (x) { pair(x.message) }
+    },
+  }, h('h1', {}, 'Seis Costas'), h('label', { for: 'code' }, 'Código de emparejamiento del servidor'), code, h('p', { class: 'error', role: 'alert' }, error ?? ''), h('button', { class: 'main' }, 'Emparejar')))
+  code.focus()
+}
+async function home() {
+  link?.close(); link = view = null; menu = false
+  let games
+  try { games = await api('/api/games', null, token) } catch (x) {
+    if (x.status === 401) return pair()
+    mount(app, h('div', { class: 'join' }, h('p', {}, x.message), btn('Reintentar', home, 'main'))); return focus()
+  }
+  const go = body => async () => { try { game = await api('/api/games', body, token); start() } catch (x) { toast(x.message) } }
+  mount(app, h('div', { class: 'join' }, h('h1', {}, 'Seis Costas'), h('p', {}, 'Cuatro familias de fareros, un archipiélago y la bruma'),
+    games.filter(g => !g.finished).slice(0, 3).map((g, i) => btn(`Reanudar: ${g.names.filter(Boolean).join(', ') || 'sala vacía'}`, go({ resume: g.gameId }), i ? '' : 'main')),
+    btn('Partida nueva', go({}), games.some(g => !g.finished) ? '' : 'main', 'new')))
+  focus()
+}
+function start() {
+  link = connect({
+    gameId: game.gameId, role: 'TV', token, onState: v => { view = v; online = true; render() }, onStatus: ok => { online = ok; if (view) render() },
+    onFatal: () => { storage.del(KEY); token = null; pair('Hay que emparejar de nuevo.') },
+  })
+}
+const act = a => () => link.act(a)
+const qr = () => s('svg', { viewBox: `-3 -3 ${game.qr.length + 6} ${game.qr.length + 6}`, class: 'qr', role: 'img', 'aria-label': 'Código QR para entrar', 'shape-rendering': 'crispEdges' },
+  s('rect', { x: -3, y: -3, width: '100%', height: '100%', fill: '#fff' }), s('path', { fill: '#000', d: game.qr.flatMap((r, y) => [...r].map((c, x) => c === '1' ? `M${x},${y}h1v1h-1z` : '')).join('') }))
+
+const PHASE = { SETUP_SHELTER: 'funda un refugio', SETUP_WALKWAY: 'tiende una pasarela', PRE_ROLL: 'va a tirar los dados', DISCARD: 'espera los descartes', MOVE_MIST: 'mueve la Bruma', STEAL: 'elige a quién robarle', TRADE: 'está intercambiando', BUILD: 'está construyendo' }
+function render() {
+  const kept = document.activeElement?.id
+  if (view.phase === 'LOBBY') {
+    const ready = view.players.every(p => p.name)
+    mount(app, h('div', { class: 'lobby' }, h('div', {}, qr(), h('p', {}, 'Escaneá para entrar'), h('p', { class: 'url' }, game.joinUrl)),
+      h('div', {}, h('h1', {}, 'Seis Costas'), view.players.map(p => h('div', { class: 'row' }, badge(p.id), h('span', {}, p.name || 'Lugar libre'), p.name ? h('small', {}, p.isBot ? 'bot' : p.connected ? 'conectado' : 'desconectado') : btn('Poner un bot', act({ type: 'ADD_BOT', seat: p.id }), '', 'bot' + p.id))),
+        h('button', { class: 'main', id: 'start', disabled: !ready, onclick: act({ type: 'START_GAME' }) }, 'Empezar'), btn('Volver', home, 'quiet', 'back'))))
+  } else {
+    board.update(view.board)
+    const active = view.players[view.activePlayerId], over = view.phase === 'GAME_OVER'
+    mount(app, h('div', { class: 'table' }, h('div', { class: 'map' }, board.svg),
+      h('aside', {},
+        h('p', { class: 'status', role: 'status' }, !online ? 'Reconectando…' : over ? `¡Ganó ${view.players[view.winnerId].name}!` : view.paused ? 'Partida en pausa' : `${active.name} ${PHASE[view.phase]}`, view.dice.length > 0 && h('span', { class: 'dice' }, view.dice.map(d => h('i', {}, String(d))))),
+        view.players.map(p => h('div', { class: `player${p.id === view.activePlayerId ? ' active' : ''}` }, badge(p.id), h('div', {}, h('b', {}, p.name), h('small', {}, [plural(p.resourceCount, 'recurso', 'recursos'), plural(p.cardCount, 'carta', 'cartas'), plural(p.lookoutsPlayed, 'vigía', 'vigías')].join(' · ')),
+          h('small', {}, [p.isBot && 'Bot', !p.isBot && !p.connected && 'Desconectado', p.hasGreatCrossing && 'Gran travesía', p.hasCoastGuard && 'Guardia costera'].filter(Boolean).join(' · '))),
+          menu && !p.isBot ? btn('Ceder a un bot', act({ type: 'SEAT_TO_BOT', seat: p.id }), '', 'cede' + p.id) : h('strong', {}, String(p.publicPoints), h('small', {}, 'PV')))),
+        view.offers.map(o => h('p', { class: 'offer' }, `${view.players[o.from].name} ofrece ${resText(o.give)} por ${resText(o.want)}${o.to != null ? ' a ' + view.players[o.to].name : ''}`)),
+        h('ul', { class: 'log' }, view.log.slice(-7).reverse().map(e => h('li', {}, logText(e, view.players)))),
+        h('div', { class: 'btns' }, !over && btn(view.paused ? 'Reanudar' : 'Pausar', act({ type: view.paused ? 'RESUME' : 'PAUSE' }), view.paused ? 'main' : '', 'pause'), !over && btn(menu ? 'Listo' : 'Asientos', () => { menu = !menu; render() }, '', 'seats'), (over || view.paused) && btn('Menú', home, '', 'home')))))
+  }
+  (kept && document.getElementById(kept) || app.querySelector('button.main:not([disabled]), button'))?.focus({ preventScroll: true })
+}
+// Flechas del control remoto: foco al botón más cercano en esa dirección.
+addEventListener('keydown', e => {
+  const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key], from = document.activeElement
+  if (!d || from?.tagName === 'INPUT' && d[0]) return
+  const c = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }, a = c(from ?? app)
+  const best = [...app.querySelectorAll('button:not([disabled]), input')].filter(x => x !== from).map(x => { const b = c(x), dx = b[0] - a[0], dy = b[1] - a[1], f = dx * d[0] + dy * d[1]; return [f, f + 2 * Math.abs(dx * d[1] + dy * d[0]), x] }).filter(x => x[0] > 4).sort((x, y) => x[1] - y[1])[0]
+  if (best) { best[2].focus(); e.preventDefault() }
+})
+token ? home() : pair()
