@@ -21,6 +21,7 @@ data class Seat(val id: PlayerId, val name: String, val isBot: Boolean, val toke
 data class SaveFile(
     val schemaVersion: Int = SCHEMA_VERSION, val gameId: String, val rev: Long, val savedAt: String,
     val seats: List<Seat>, val state: GameState,
+    val joinCode: String = "", val started: Boolean = true,
 )
 
 class InvalidSaveException(message: String, cause: Throwable? = null) : Exception(message, cause)

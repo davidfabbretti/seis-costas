@@ -1,3 +1,3 @@
 rootProject.name = "seis-costas"
 dependencyResolutionManagement { repositories { mavenCentral() } }
-include(":core-protocol", ":core-engine", ":core-ai", ":core-persistence")
+include(":core-protocol", ":core-engine", ":core-ai", ":core-persistence", ":server-app")

@@ -70,13 +70,16 @@ interface GameStore {
 | Endpoint | Uso |
 |---|---|
 | `POST /api/tv/pair` | Código de emparejamiento → `tvToken` |
-| `POST /api/games` | La TV crea o reanuda → `gameId`, `joinUrl` |
-| `POST /api/games/{gameId}/join` | `joinCode` y nombre → `playerId`, `playerToken` |
+| `GET /api/games` | La TV lista las partidas guardadas |
+| `POST /api/games` | La TV crea, o reanuda con `resume` → `gameId`, `joinUrl`, `qr` (filas de 0 y 1) |
+| `POST /api/join` | `joinCode` y `name` → `gameId`, `playerId`, `playerToken` |
 | `GET /j/{joinCode}` | Página del celular (destino del QR) |
 | `GET /health` | Control de Docker |
 | `/ws` | Canal bidireccional |
 
 - El QR se arma con `PUBLIC_URL`. El código para emparejar la TV se configura con `TV_PAIRING_CODE`.
+- Las llamadas de la TV llevan `Authorization: Bearer <tvToken>`. Diez códigos errados por minuto desde una misma dirección devuelven 429.
+- Hay una sola partida activa. Al arrancar, el servidor carga en pausa la última sin terminar.
 - Los tokens viajan en el primer mensaje del WebSocket, no en la URL. El servidor guarda solo su hash.
 - El celular conserva `gameId`, `playerId` y `playerToken` en `localStorage`. Una conexión nueva reemplaza a la anterior del mismo asiento.
 
@@ -98,7 +101,8 @@ Del servidor al cliente:
 ```json
 {"v":1,"type":"reject","gameId":"g1","cmdId":"c-81","code":"TOO_CLOSE","ruleId":"B6"}
 ```
-- Se envía el estado completo en cada cambio; el cliente descarta un `rev` menor al que ya tiene.
+- Se envía el estado completo en cada cambio; el cliente descarta un `rev` menor al que ya recibió en esa misma conexión.
+- Cierres: `4400` mensaje inicial inválido, `4401` token inválido, `4404` partida no activa, `4408` cliente lento y `4409` reemplazada por otra conexión (no reconectar).
 - Repetir un `cmdId` devuelve la respuesta original sin volver a aplicar la acción.
 - El actor sale del token, nunca del mensaje.
 
@@ -116,7 +120,7 @@ Del servidor al cliente:
 - Se revalidan ambas manos al aceptar. Si falta algo, el motivo se informa solo al dueño de esa mano.
 
 ## 7. Vistas
-**`PublicTvState`**: `rev`, `phase`, `paused`, `turn`, `activePlayerId`, `dice`, `board`, `bank`, `deckCount`, `offers`, `log`, `deadline`, `winnerId` y `players[]` con `name`, `color`, `connected`, `isBot`, `resourceCount`, `cardCount`, `lookoutsPlayed`, `publicPoints`, `hasGreatCrossing`, `hasCoastGuard`.
+**`PublicTvState`**: `rev`, `phase`, `paused`, `turn`, `activePlayerId`, `dice`, `board`, `bank`, `deckCount`, `offers`, `log`, `remainingMs` (plazo restante al emitir), `winnerId` y `players[]` con `name`, `color`, `connected`, `isBot`, `resourceCount`, `cardCount`, `lookoutsPlayed`, `publicPoints`, `hasGreatCrossing`, `hasCoastGuard`.
 
 **`PrivatePlayerState`**: `public` (lo anterior) más `playerId`, `hand`, `cards[]` (`id`, `kind`, `boughtOnTurn`, `isRevealed`, `playable`), `totalPoints`, `mustDiscard` y `legal` (vértices, aristas, hexágonos y acciones disponibles).
 
@@ -126,7 +130,7 @@ Del servidor al cliente:
 
 ## 8. Autoguardado
 ```json
-{"schemaVersion":1,"gameId":"g1","rev":143,"savedAt":"2026-12-29T15:35:00Z","seats":[],"state":{}}
+{"schemaVersion":1,"gameId":"g1","rev":143,"savedAt":"2026-12-29T15:35:00Z","joinCode":"ABC234","started":true,"seats":[],"state":{}}
 ```
 - `/data/games/{gameId}.json`, en un volumen de Docker.
 - Escribir temporal en la misma carpeta, sincronizar a disco, conservar el anterior como `.bak` y reemplazar de forma atómica.
@@ -139,7 +143,12 @@ Del servidor al cliente:
 | Jugador desconectado | 60 s | Un bot ocupa el asiento; al volver, lo recupera |
 | Descarte pendiente | 90 s | Un bot resuelve solo ese descarte |
 
-Un jugador conectado no tiene límite de turno; la TV puede ceder su asiento a un bot.
+| Oferta de un bot sin respuesta | 20 s | El bot la cancela |
+
+- Un jugador conectado no tiene límite de turno; la TV puede ceder su asiento a un bot y el jugador lo recupera al reconectarse.
+- La pausa detiene los plazos; al reanudar empiezan de nuevo.
+- Sin TV ni celulares conectados, la partida se pausa sola.
+- En el lobby, un asiento libre tiene nombre vacío. `START_GAME` exige los cuatro ocupados.
 
 ## 10. Handoff
 | Orden | Entrega | Recibe | Se acepta cuando |

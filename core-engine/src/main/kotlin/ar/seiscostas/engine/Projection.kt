@@ -7,7 +7,7 @@ data class SessionInfo(
     val connected: Set<PlayerId> = emptySet(),
     val bots: Set<PlayerId> = emptySet(),
     val paused: Boolean = false,
-    val deadline: Long? = null,
+    val remainingMs: Long? = null,
 )
 
 private val COLORS = listOf("AMBER", "MAGENTA", "TURQUOISE", "BONE")
@@ -28,7 +28,7 @@ private fun GameState.view(info: SessionInfo, viewer: PlayerId?): PublicTvState 
     log = log.map { e ->
         if (e.visibleTo == null || viewer in e.visibleTo) e.entry else e.entry.copy(resources = emptyMap())
     },
-    deadline = info.deadline, winnerId = winner,
+    remainingMs = info.remainingMs, winnerId = winner,
     players = players.map {
         PublicPlayer(
             id = it.id, name = it.name, color = COLORS[it.id], connected = it.id in info.connected, isBot = it.id in info.bots,

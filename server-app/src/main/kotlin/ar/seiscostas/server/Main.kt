@@ -1,0 +1,152 @@
+package ar.seiscostas.server
+
+import ar.seiscostas.persistence.FileGameStore
+import ar.seiscostas.protocol.*
+import io.ktor.http.*
+import io.ktor.serialization.kotlinx.json.json
+import io.ktor.server.application.*
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.server.request.*
+import io.ktor.server.response.*
+import io.ktor.server.routing.*
+import io.ktor.server.websocket.*
+import io.ktor.websocket.*
+import io.nayuki.qrcodegen.QrCode
+import kotlinx.coroutines.*
+import kotlinx.serialization.Serializable
+import org.slf4j.LoggerFactory
+import kotlin.time.Duration.Companion.seconds
+
+@Serializable data class PairRequest(val code: String)
+@Serializable data class PairResponse(val tvToken: String)
+@Serializable data class GameRequest(val resume: String? = null)
+@Serializable data class GameResponse(val gameId: String, val joinCode: String, val joinUrl: String, val qr: List<String>)
+@Serializable data class JoinRequest(val joinCode: String, val name: String)
+@Serializable data class JoinResponse(val gameId: String, val playerId: PlayerId, val playerToken: String)
+@Serializable data class ErrorResponse(val code: String)
+
+fun main() {
+    val cfg = Config.fromEnv(System.getenv())
+    val log = LoggerFactory.getLogger("SeisCostas")
+    log.info("Dirección para TV y celulares: {}", cfg.publicUrl)
+    log.info("Código para emparejar la TV: {}", cfg.pairingCode)
+    embeddedServer(CIO, port = cfg.port, host = "0.0.0.0") { seisCostas(cfg) }.start(wait = true)
+}
+
+private suspend fun ApplicationCall.fail(status: HttpStatusCode, code: String) = respond(status, ErrorResponse(code))
+
+private suspend inline fun <reified T : Any> ApplicationCall.body(): T? {
+    val size = request.contentLength()
+    if (size == null || size > 4096) { fail(HttpStatusCode.PayloadTooLarge, "BAD_SIZE"); return null }
+    return try { ProtocolJson.decodeFromString<T>(receiveText()) } catch (e: IllegalArgumentException) {
+        fail(HttpStatusCode.BadRequest, "BAD_MESSAGE"); null
+    }
+}
+
+fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeMillis) {
+    val store = FileGameStore(cfg.dataDir.resolve("games"))
+    val tokens = TvTokens(cfg.dataDir)
+    val lobby = Lobby(store, cfg, clock)
+    val attempts = Attempts(clock = clock)
+    runBlocking(Dispatchers.IO) { lobby.restore() }
+    launch(Dispatchers.Default) { lobby.run() }
+
+    install(ContentNegotiation) { json(ProtocolJson) }
+    install(WebSockets) {
+        pingPeriod = 10.seconds
+        timeout = 15.seconds
+        maxFrameSize = 16 * 1024
+    }
+
+    suspend fun ApplicationCall.isTv(): Boolean {
+        val ok = request.header(HttpHeaders.Authorization)?.removePrefix("Bearer ")?.let(tokens::isValid) == true
+        if (!ok) fail(HttpStatusCode.Unauthorized, "BAD_TOKEN")
+        return ok
+    }
+
+    /** Ejecuta [check] con límite de intentos errados. */
+    suspend fun ApplicationCall.guess(check: () -> Boolean): Boolean {
+        val who = request.local.remoteHost
+        if (attempts.blocked(who)) { fail(HttpStatusCode.TooManyRequests, "TOO_MANY_ATTEMPTS"); return false }
+        if (!check()) { attempts.fail(who); fail(HttpStatusCode.Forbidden, "BAD_CODE"); return false }
+        return true
+    }
+
+    routing {
+        get("/health") { call.respondText("ok") }
+
+        // El cliente del celular llega en la Fase 3.
+        get("/j/{joinCode}") {
+            call.respondText(
+                "<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content='width=device-width'>" +
+                    "<title>Seis Costas</title><h1>Seis Costas</h1><p>El mando para el celular está en construcción.</p>",
+                ContentType.Text.Html,
+            )
+        }
+
+        post("/api/tv/pair") {
+            val req = call.body<PairRequest>() ?: return@post
+            if (call.guess { Secrets.same(req.code.trim().uppercase(), cfg.pairingCode.uppercase()) })
+                call.respond(PairResponse(withContext(Dispatchers.IO) { tokens.issue() }))
+        }
+
+        get("/api/games") { if (call.isTv()) call.respond(withContext(Dispatchers.IO) { lobby.saved() }) }
+
+        post("/api/games") {
+            if (!call.isTv()) return@post
+            val req = call.body<GameRequest>() ?: return@post
+            val room = try {
+                withContext(Dispatchers.IO) { if (req.resume == null) lobby.create() else lobby.open(req.resume) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                call.application.log.warn("No se pudo abrir la partida", e)
+                return@post call.fail(HttpStatusCode.Conflict, "CANNOT_OPEN")
+            } ?: return@post call.fail(HttpStatusCode.NotFound, "NOT_FOUND")
+            val url = "${cfg.publicUrl}/j/${room.joinCode}"
+            val qr = QrCode.encodeText(url, QrCode.Ecc.MEDIUM)
+            val rows = (0 until qr.size).map { y -> String(CharArray(qr.size) { x -> if (qr.getModule(x, y)) '1' else '0' }) }
+            call.respond(GameResponse(room.gameId, room.joinCode, url, rows))
+        }
+
+        post("/api/join") {
+            val req = call.body<JoinRequest>() ?: return@post
+            val name = req.name.filter { !it.isISOControl() }.trim()
+            if (name.isEmpty() || name.length > 16) return@post call.fail(HttpStatusCode.BadRequest, "BAD_NAME")
+            val room = lobby.room
+            if (!call.guess { room != null && Secrets.same(req.joinCode.trim().uppercase(), room.joinCode) }) return@post
+            val j = room!!.join(name) ?: return@post call.fail(HttpStatusCode.Conflict, "NO_SEAT")
+            call.respond(JoinResponse(room.gameId, j.seat, j.token))
+        }
+
+        webSocket("/ws") {
+            val hello = withTimeoutOrNull(10.seconds) { (incoming.receiveCatching().getOrNull() as? Frame.Text)?.let(::decode) as? Hello }
+            if (hello == null || hello.v != PROTOCOL_VERSION) return@webSocket close(CloseReason(4400, "BAD_HELLO"))
+            val room = lobby.room?.takeIf { it.gameId == hello.gameId } ?: return@webSocket close(CloseReason(4404, "GAME_NOT_ACTIVE"))
+            val seat = if (hello.role == Role.PLAYER) room.seatFor(hello.token) else null
+            if (if (hello.role == Role.TV) !tokens.isValid(hello.token) else seat == null)
+                return@webSocket close(CloseReason(4401, "BAD_TOKEN"))
+
+            val client = Client(seat)
+            val writer = launch {
+                for (m in client.out) send(Frame.Text(ProtocolJson.encodeToString<ServerMessage>(m)))
+                close(CloseReason(client.closeCode, client.closeReason))
+            }
+            try {
+                room.attach(client)
+                for (frame in incoming) {
+                    val m = (frame as? Frame.Text)?.let(::decode)
+                    if (m is Command && m.gameId == room.gameId && m.cmdId.length in 1..64) room.handle(client, m)
+                    else client.send(Reject(gameId = room.gameId, cmdId = "", code = "BAD_MESSAGE"))
+                }
+            } finally {
+                withContext(NonCancellable) { room.detach(client) }
+                writer.cancel()
+            }
+        }
+    }
+}
+
+private fun decode(f: Frame.Text): ClientMessage? =
+    try { ProtocolJson.decodeFromString<ClientMessage>(f.readText()) } catch (e: IllegalArgumentException) { null }

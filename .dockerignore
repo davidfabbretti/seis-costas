@@ -1,0 +1,9 @@
+**/build
+.git
+.gradle
+.kotlin
+.remember
+docs
+tools
+data
+.env

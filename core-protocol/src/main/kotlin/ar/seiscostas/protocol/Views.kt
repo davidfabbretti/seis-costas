@@ -56,7 +56,7 @@ data class PublicPlayer(
 data class PublicTvState(
     val rev: Long, val phase: Phase, val paused: Boolean, val turn: Int, val activePlayerId: PlayerId,
     val dice: List<Int>, val board: BoardView, val bank: Resources, val deckCount: Int,
-    val offers: List<Offer>, val log: List<LogEntry>, val deadline: Long?, val winnerId: PlayerId?,
+    val offers: List<Offer>, val log: List<LogEntry>, val remainingMs: Long?, val winnerId: PlayerId?,
     val players: List<PublicPlayer>,
 ) : GameView
 

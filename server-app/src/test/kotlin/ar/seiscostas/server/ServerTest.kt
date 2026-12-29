@@ -1,0 +1,86 @@
+package ar.seiscostas.server
+
+import ar.seiscostas.protocol.*
+import io.ktor.client.*
+import io.ktor.client.plugins.websocket.*
+import io.ktor.client.request.*
+import io.ktor.client.statement.*
+import io.ktor.http.*
+import io.ktor.server.testing.*
+import io.ktor.websocket.*
+import java.nio.file.Files
+import java.nio.file.Path
+import kotlin.io.path.*
+import kotlin.test.*
+
+@OptIn(ExperimentalPathApi::class)
+class ServerTest {
+    private val dir: Path = Files.createTempDirectory("seis-costas-srv")
+    private val cfg = Config(publicUrl = "http://192.168.0.10:8080", pairingCode = "FARO22", dataDir = dir, botDelayMs = 5)
+    @AfterTest fun clean() = dir.deleteRecursively()
+
+    private fun server(test: suspend (HttpClient) -> Unit) = testApplication {
+        application { seisCostas(cfg) }
+        test(createClient { install(WebSockets) })
+    }
+    private suspend fun HttpClient.json(path: String, body: String, tv: String? = null) = post(path) {
+        contentType(ContentType.Application.Json); setBody(body); tv?.let { bearerAuth(it) }
+    }
+    private suspend inline fun <reified T> HttpResponse.read(): T = ProtocolJson.decodeFromString(bodyAsText())
+    private suspend fun HttpClient.pair() = json("/api/tv/pair", """{"code":"faro22"}""").read<PairResponse>().tvToken
+    private suspend fun WebSocketSession.say(m: ClientMessage) = send(Frame.Text(ProtocolJson.encodeToString<ClientMessage>(m)))
+    private suspend fun WebSocketSession.hear() = ProtocolJson.decodeFromString<ServerMessage>((incoming.receive() as Frame.Text).readText())
+
+    @Test fun `partida por red y reanudación tras reiniciar`() {
+        lateinit var tv: String; lateinit var game: GameResponse; lateinit var me: JoinResponse
+        server { c ->
+            tv = c.pair()
+            game = c.json("/api/games", "{}", tv).read()
+            assertEquals("http://192.168.0.10:8080/j/${game.joinCode}", game.joinUrl)
+            assertTrue(game.qr.size >= 21 && game.qr.all { it.length == game.qr.size })
+            me = c.json("/api/join", """{"joinCode":"${game.joinCode}","name":"Ana"}""").read()
+            c.webSocket("/ws") {
+                say(Hello(gameId = game.gameId, role = Role.TV, token = tv))
+                assertEquals("Ana", (((hear() as StateMessage).view) as PublicTvState).players[0].name)
+                (1..3).forEach { say(Command(gameId = game.gameId, cmdId = "b$it", action = AddBot(it))) }
+                say(Command(gameId = game.gameId, cmdId = "s", action = StartGame))
+                while ((hear() as? Ack)?.cmdId != "s") Unit
+            }
+        }
+        server { c ->
+            assertEquals(game.gameId, c.get("/api/games") { bearerAuth(tv) }.read<List<SavedGame>>().single().gameId)
+            c.webSocket("/ws") {
+                say(Hello(gameId = game.gameId, role = Role.PLAYER, token = me.playerToken))
+                val v = (hear() as StateMessage).view as PrivatePlayerState
+                assertEquals(0 to true, v.playerId to v.publicState.paused)
+            }
+        }
+    }
+
+    @Test fun `rechaza credenciales y mensajes inválidos`() = server { c ->
+        assertEquals(HttpStatusCode.Unauthorized, c.json("/api/games", "{}").status)
+        assertEquals(HttpStatusCode.Unauthorized, c.json("/api/games", "{}", "falso").status)
+        val tv = c.pair(); val g = c.json("/api/games", "{}", tv).read<GameResponse>()
+        assertEquals(HttpStatusCode.NotFound, c.json("/api/games", """{"resume":"nada"}""", tv).status)
+        assertEquals(HttpStatusCode.Conflict, c.json("/api/games", """{"resume":"../x"}""", tv).status)
+        assertEquals(HttpStatusCode.BadRequest, c.json("/api/join", "{").status)
+        assertEquals(HttpStatusCode.BadRequest, c.json("/api/join", """{"joinCode":"${g.joinCode}","name":"  "}""").status)
+        assertEquals(HttpStatusCode.PayloadTooLarge, c.json("/api/join", "x".repeat(5000)).status)
+        suspend fun closing(first: String): Int? { var r: CloseReason? = null
+            c.webSocket("/ws") { send(Frame.Text(first)); r = closeReason.await() }; return r?.code?.toInt() }
+        fun hello(id: String, t: String, role: Role) = ProtocolJson.encodeToString<ClientMessage>(Hello(gameId = id, role = role, token = t))
+        assertEquals(4400, closing("hola"))
+        assertEquals(4404, closing(hello("otra", tv, Role.TV)))
+        assertEquals(4401, closing(hello(g.gameId, "falso", Role.PLAYER)))
+        assertEquals(4401, closing(hello(g.gameId, tv, Role.PLAYER)))
+        c.webSocket("/ws") {
+            say(Hello(gameId = g.gameId, role = Role.TV, token = tv)); hear()
+            send(Frame.Text("basura")); assertEquals("BAD_MESSAGE", (hear() as Reject).code)
+        }
+    }
+
+    @Test fun `limita los intentos de adivinar códigos`() = server { c ->
+        repeat(10) { assertEquals(HttpStatusCode.Forbidden, c.json("/api/tv/pair", """{"code":"NO$it"}""").status) }
+        assertEquals(HttpStatusCode.TooManyRequests, c.json("/api/tv/pair", """{"code":"FARO22"}""").status)
+    }
+}
