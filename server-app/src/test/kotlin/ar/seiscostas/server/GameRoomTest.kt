@@ -10,8 +10,8 @@ import kotlin.test.*
 
 class GameRoomTest {
     private class Memory : GameStore {
-        var last: SaveFile? = null; var broken = false
-        override fun save(snapshot: SaveFile) { if (broken) throw IOException("disco lleno"); last = snapshot }
+        var last: SaveFile? = null; var broken = false; var onSave = {}
+        override fun save(snapshot: SaveFile) { onSave(); if (broken) throw IOException("disco lleno"); last = snapshot }
         override fun load(gameId: String) = last
         override fun list() = listOfNotNull(last?.gameId)
     }
@@ -139,5 +139,29 @@ class GameRoomTest {
         val t = table(0); var i = 0
         while (store.last!!.state.winner == null && i++ < 20_000) { now += 500; t.room.tick(); t.tv.drain() }
         assertNotNull(store.last!!.state.winner)
+    }
+
+    @Test fun `una partida cerrada no acepta conexiones, comandos ni guardados`() = runBlocking<Unit> {
+        val t = table(4); val p = t.phones[store.last!!.state.active]
+        t.room.close(); val rev = store.last!!.rev
+        val late = Client(p.seat); t.room.attach(late) // pidió la sala justo antes del cambio
+        assertEquals(4404, late.closeCode.toInt())
+        t.room.handle(p, Command(gameId = "g", cmdId = "z", action = PlaceShelter(0)))
+        t.room.handle(late, Command(gameId = "g", cmdId = "z2", action = PlaceShelter(0)))
+        now += 500_000; t.room.tick()
+        assertEquals(rev, store.last!!.rev)
+        val lobby = room(); lobby.close(); assertNull(lobby.join("Tarde"))
+    }
+
+    @Test fun `si la conexión se corta mientras se guarda, disco y memoria quedan iguales`() = runBlocking<Unit> {
+        val t = table(4); val p = t.phones[store.last!!.state.active]
+        val saving = CompletableDeferred<Unit>(); val go = java.util.concurrent.CountDownLatch(1)
+        store.onSave = { saving.complete(Unit); go.await() }
+        val job = launch(Dispatchers.Default) { t.room.handle(p, Command(gameId = "g", cmdId = "z", action = PlaceShelter(0))) }
+        saving.await(); job.cancel(); go.countDown(); job.join(); store.onSave = {}
+        assertEquals(1, store.last!!.state.buildings.size)
+        t.tv.drain(); t.room.attach(Client(null))
+        assertEquals(1, t.tv.tvView().board.vertices.count { it.building != null })
+        assertIs<Ack>(t.room.cmd(p, PlaceShelter(0), "z")) // el reintento recibe la respuesta original
     }
 }

@@ -1,0 +1,13 @@
+# Para Coolify: sin puertos publicados, porque se entra solo por su proxy (HTTPS y WSS). Ver docs/despliegue.md.
+services:
+  seis-costas:
+    build: .
+    restart: unless-stopped
+    expose: ["8080"]
+    environment:
+      PUBLIC_URL: ${PUBLIC_URL:?}
+      TV_PAIRING_CODE: ${TV_PAIRING_CODE:?}
+      TRUST_PROXY: "true"
+    volumes: ["partidas:/data"]
+volumes:
+  partidas:

@@ -8,6 +8,7 @@ import ar.seiscostas.persistence.SaveFile
 import ar.seiscostas.persistence.Seat
 import ar.seiscostas.protocol.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -28,7 +29,9 @@ class Client(val seat: PlayerId?) {
     }
 }
 
-/** Una partida. Todo cambio pasa por [lock]: aplicar, guardar y recién entonces difundir. */
+/**
+ * Una partida. Todo cambio pasa por [change]: aplicar, guardar y recién entonces difundir.
+ */
 class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Config, private val clock: () -> Long) {
     private class SeatState(var info: Seat, val bot: HeuristicBot) {
         var client: Client? = null
@@ -45,6 +48,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
     private var state = save.state
     private var rev = save.rev
     private var started = save.started
+    private var closed = false // se abrió otra partida: esta ya no cambia ni se guarda
     private var paused = save.started && save.state.winner == null // tras reiniciar vuelve en pausa
     private val seats = save.seats.map { SeatState(it, HeuristicBot(Profile.entries[it.id % Profile.entries.size])) }
     private val tvs = mutableSetOf<Client>()
@@ -54,13 +58,16 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
     private val answered = HashMap<Pair<PlayerId?, String>, ServerMessage>()
     private val answeredOrder = ArrayDeque<Pair<PlayerId?, String>>()
 
+    /** De a uno por vez y sin cortarse por la mitad si se cae la conexión que lo pidió. */
+    private suspend fun <T> change(block: suspend () -> T): T = withContext(NonCancellable) { lock.withLock { block() } }
+
     // --- Entrada y conexión
 
     class Joined(val seat: PlayerId, val token: String)
 
-    /** null si la partida empezó o está llena. */
-    suspend fun join(name: String): Joined? = lock.withLock {
-        val s = seats.firstOrNull { it.vacant }?.takeIf { !started } ?: return null
+    /** null si la partida empezó, está llena o se cerró. */
+    suspend fun join(name: String): Joined? = change {
+        val s = seats.firstOrNull { it.vacant }?.takeIf { !started && !closed } ?: return@change null
         val token = Secrets.token()
         val old = s.info
         s.info = old.copy(name = name, tokenHash = Secrets.hash(token))
@@ -76,6 +83,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
     }
 
     suspend fun attach(c: Client) = lock.withLock {
+        if (closed) return@withLock c.kick(4404, "GAME_NOT_ACTIVE")
         if (c.seat == null) tvs += c
         else seats[c.seat].let { s ->
             s.client?.kick(4409, "REPLACED")
@@ -96,15 +104,17 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
     }
 
     suspend fun close() = lock.withLock {
+        closed = true
         (tvs + seats.mapNotNull { it.client }).forEach { it.kick(4404, "GAME_NOT_ACTIVE") }
     }
 
     // --- Comandos
 
-    suspend fun handle(c: Client, cmd: Command) = lock.withLock {
+    suspend fun handle(c: Client, cmd: Command) = change {
+        if (closed) return@change
         val key = c.seat to cmd.cmdId
-        answered[key]?.let { c.send(it); return@withLock }
-        if (c.seat != null && seats[c.seat].client !== c) return@withLock
+        answered[key]?.let { c.send(it); return@change }
+        if (c.seat != null && seats[c.seat].client !== c) return@change
         val refusal = try {
             when (val a = cmd.action) {
                 is PlayerAction -> when {
@@ -192,10 +202,10 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
 
     // --- Plazos y bots
 
-    suspend fun tick() = lock.withLock {
-        if (!started || paused || state.winner != null) return@withLock
+    suspend fun tick() = change {
+        if (closed || !started || paused || state.winner != null) return@change
         val now = clock()
-        if (tvs.isEmpty() && seats.all { it.client == null }) { paused = true; return@withLock }
+        if (tvs.isEmpty() && seats.all { it.client == null }) { paused = true; return@change }
         var changed = false
         for (s in seats) if (!s.byBot && s.client == null && now - s.disconnectedAt >= cfg.disconnectMs) {
             s.takeover = true; changed = true

@@ -66,4 +66,4 @@ Para tener una única autoridad sobre el estado y simplificar reconexión, prueb
 4. **Fase 4 (Integración y Despliegue):** Pruebas de concurrencia y despliegue local/Coolify.
 
 ### Estado
-Fases 1 y 2 terminadas. Fase 3 funcional: falta probarla en una TV y en celulares reales (incluido Safari). Sigue la Fase 4.
+Fases 1 y 2 terminadas. Fase 3 funcional: falta probarla en una TV y en celulares reales (incluido Safari). Fase 4: concurrencia y despliegue con HTTPS probados en la PC (`tools/mesa.mjs`, `tools/nube.sh`); falta desplegar en un Coolify real (`docs/despliegue.md`).

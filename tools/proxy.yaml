@@ -1,0 +1,16 @@
+# Solo para pruebas: agrega un Traefik con certificado propio delante de compose.coolify.yaml. Lo usa tools/nube.sh.
+services:
+  seis-costas:
+    image: seis-costas-prueba
+    environment: { BOT_DELAY_MS: "5" }
+  proxy:
+    image: traefik:v3.6
+    command: ["--entrypoints.web.address=:443", "--providers.file.filename=/rutas.yaml"]
+    ports: ["127.0.0.1:18443:443"]
+    configs: [{ source: rutas, target: /rutas.yaml }]
+configs:
+  rutas:
+    content: |
+      http:
+        routers: { juego: { rule: "PathPrefix(`/`)", entryPoints: [web], service: juego, tls: {} } }
+        services: { juego: { loadBalancer: { servers: [ { url: "http://seis-costas:8080" } ] } } }

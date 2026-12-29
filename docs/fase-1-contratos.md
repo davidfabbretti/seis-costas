@@ -103,6 +103,8 @@ Del servidor al cliente:
 ```
 - Se envía el estado completo en cada cambio; el cliente descarta un `rev` menor al que ya recibió en esa misma conexión.
 - Cierres: `4400` mensaje inicial inválido, `4401` token inválido, `4404` partida no activa, `4408` cliente lento y `4409` reemplazada por otra conexión (no reconectar).
+- Al abrir otra partida, la anterior se cierra: no acepta conexiones ni comandos y no vuelve a guardarse.
+- Un comando recibido se completa aunque se corte la conexión que lo mandó.
 - Repetir un `cmdId` devuelve la respuesta original sin volver a aplicar la acción.
 - El actor sale del token, nunca del mensaje.
 
@@ -142,7 +144,6 @@ Del servidor al cliente:
 |---|---|---|
 | Jugador desconectado | 60 s | Un bot ocupa el asiento; al volver, lo recupera |
 | Descarte pendiente | 90 s | Un bot resuelve solo ese descarte |
-
 | Oferta de un bot sin respuesta | 20 s | El bot la cancela |
 
 - Un jugador conectado no tiene límite de turno; la TV puede ceder su asiento a un bot y el jugador lo recupera al reconectarse.
@@ -150,7 +151,16 @@ Del servidor al cliente:
 - Sin TV ni celulares conectados, la partida se pausa sola.
 - En el lobby, un asiento libre tiene nombre vacío. `START_GAME` exige los cuatro ocupados.
 
-## 10. Handoff
+## 10. Configuración
+| Variable | Uso |
+|---|---|
+| `PUBLIC_URL` | Dirección que usan la TV y el QR. Con `https://`, los clientes usan `wss://` |
+| `TV_PAIRING_CODE` | Código para emparejar la TV. Con `https://` es obligatorio y de 10 caracteres o más |
+| `TRUST_PROXY` | `true` solo si hay un proxy delante y el puerto no está publicado: el límite de intentos usa la última dirección de `X-Forwarded-For` |
+
+Una sola instancia por volumen: la partida activa vive en memoria. Despliegue: `docs/despliegue.md`.
+
+## 11. Handoff
 | Orden | Entrega | Recibe | Se acepta cuando |
 |---|---|---|---|
 | 1 | `:core-protocol` | 3, 4, 5 | Los ejemplos JSON van y vuelven sin pérdida |

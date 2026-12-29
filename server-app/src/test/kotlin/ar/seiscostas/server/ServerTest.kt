@@ -19,7 +19,7 @@ class ServerTest {
     private val cfg = Config(publicUrl = "http://192.168.0.10:8080", pairingCode = "FARO22", dataDir = dir, botDelayMs = 5)
     @AfterTest fun clean() = dir.deleteRecursively()
 
-    private fun server(test: suspend (HttpClient) -> Unit) = testApplication {
+    private fun server(cfg: Config = this.cfg, test: suspend (HttpClient) -> Unit) = testApplication {
         application { seisCostas(cfg) }
         test(createClient { install(WebSockets) })
     }
@@ -88,5 +88,27 @@ class ServerTest {
     @Test fun `limita los intentos de adivinar códigos`() = server { c ->
         repeat(10) { assertEquals(HttpStatusCode.Forbidden, c.json("/api/tv/pair", """{"code":"NO$it"}""").status) }
         assertEquals(HttpStatusCode.TooManyRequests, c.json("/api/tv/pair", """{"code":"FARO22"}""").status)
+    }
+
+    @Test fun `detrás de un proxy el límite es por persona, y sin proxy no se cree la cabecera`() {
+        suspend fun HttpClient.guess(ip: String, code: String) = post("/api/tv/pair") {
+            contentType(ContentType.Application.Json); setBody("""{"code":"$code"}"""); header("X-Forwarded-For", ip)
+        }.status
+        server(cfg.copy(trustProxy = true)) { c ->
+            repeat(10) { c.guess("9.9.9.$it, 1.1.1.1", "NO") } // solo vale el último tramo, que agrega el proxy
+            assertEquals(HttpStatusCode.TooManyRequests, c.guess("1.1.1.1", "FARO22"))
+            assertEquals(HttpStatusCode.OK, c.guess("2.2.2.2", "FARO22"))
+        }
+        server { c ->
+            repeat(10) { c.guess("1.1.1.$it", "NO") }
+            assertEquals(HttpStatusCode.TooManyRequests, c.guess("2.2.2.2", "FARO22"))
+        }
+    }
+
+    @Test fun `en la nube exige un código de TV largo`() {
+        fun env(url: String, code: String?) = Config.fromEnv(buildMap { put("PUBLIC_URL", url); code?.let { put("TV_PAIRING_CODE", it) } })
+        assertFailsWith<IllegalArgumentException> { env("https://juego.example", "FARO22") }
+        assertFailsWith<IllegalArgumentException> { env("https://juego.example", null) }
+        env("https://juego.example", "FARO22COSTA"); env("http://192.168.0.10:8080", "FARO22")
     }
 }
