@@ -12,6 +12,13 @@ export const CARDS = {
   SEA_TOLL: ['Tributo del mar', 'Todos te entregan un recurso a elección.'],
   LEGEND: ['Leyenda', 'Vale 1 punto. Se revela sola al ganar.'],
 }
+/** Reglas B1 a B4. */
+export const COSTS = [
+  { piece: 'WALKWAY', name: 'Pasarela', gives: 'Suma a la travesía', cost: { REED: 1, CORAL: 1 } },
+  { piece: 'SHELTER', name: 'Refugio', gives: '1 PV', cost: { REED: 1, CORAL: 1, SALT: 1, KELP: 1 } },
+  { piece: 'LIGHTHOUSE', name: 'Faro', gives: '2 PV, reemplaza un refugio', cost: { KELP: 2, SLATE: 3 } },
+  { piece: 'CARD', name: 'Carta', gives: 'Efecto sorpresa', cost: { SALT: 1, KELP: 1, SLATE: 1 } },
+]
 const ERRORS = {
   INSUFFICIENT_RESOURCES: 'No te alcanzan los recursos.', NOT_YOUR_TURN: 'No es tu turno.', WRONG_PHASE: 'Eso no se puede hacer en este momento.',
   TOO_CLOSE: 'Hay otra construcción demasiado cerca.', NOT_CONNECTED: 'Tiene que conectar con tus pasarelas.', OCCUPIED: 'Ese lugar ya está ocupado.',

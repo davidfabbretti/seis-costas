@@ -55,11 +55,14 @@ const touch = async () => {
   for (const type of ['mousePressed', 'mouseReleased']) await ph.cdp('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: 'left', clickCount: 1 })
   return ph.ev(`return !!document.querySelector('.target.on')`)
 }
+const reasons = new Set()
 let reloaded = false, wide = 0, offered = false
 const stop = Date.now() + 60_000
 while (Date.now() < stop) {
   const st = await ph.ev(`return {s:document.querySelector('.status')?.textContent??'',sheet:document.querySelector('.sheet h2')?.textContent,w:document.documentElement.scrollWidth,offer:!!document.querySelector('.offer')}`)
   wide = Math.max(wide, st.w)
+  const buy = await ph.ev(`const b=document.querySelector('.buy');return b&&{off:b.disabled,why:b.querySelector('small')?.textContent??''}`)
+  if (buy) { if (buy.off !== !!buy.why) errors.push('Comprar carta sin motivo coherente: ' + JSON.stringify(buy)); reasons.add(buy.why.replace(/^Te falta.*/, 'Te falta…') || 'habilitado'); await snap('comprar') }
   if (/Gan/.test(st.s)) break
   if (st.sheet?.startsWith('Descartar')) {
     await snap('descarte'); await ph.ev(`const b=[...document.querySelectorAll('.step button[aria-label^=Agregar]:not([disabled])')];b[Math.floor(Math.random()*b.length)]?.click()`); await ph.click('Descartar')
@@ -69,10 +72,15 @@ while (Date.now() < stop) {
     offered = true
     await ph.ev(`document.querySelector('.steps button[aria-label^=Agregar]:not([disabled])').click()`)
     await ph.ev(`[...document.querySelectorAll('.steps')][1].querySelector('button[aria-label^=Agregar]:not([disabled])').click()`)
-    await snap('proponer'); await ph.ev(`document.querySelector('.sheet > .main').click()`)
+    if (!await ph.ev(`const hand=[...document.querySelectorAll('.hand b')].map(b=>'Tenés '+b.textContent),s=[...document.querySelectorAll('.step small')].map(x=>x.textContent);return s.length===10&&s.every((t,i)=>t===hand[i%5])`)) errors.push('Las cantidades de Proponer no coinciden con la mano')
+    await snap('proponer'); 
+    const foot = await ph.ev(`const f=document.querySelector('.foot'),b=f.querySelector('.main'),r=b.getBoundingClientRect();return {text:f.querySelector('p').textContent,ok:!b.disabled&&r.top>0&&r.bottom<=innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b}`)
+    if (!foot.ok || !/^Das 1 .+, pedís 1 /.test(foot.text)) errors.push('El pie de Proponer no está visible o completo: ' + JSON.stringify(foot))
+    await ph.ev(`document.querySelector('.foot .main').click()`)
   } else if (await touch()) { await snap(/refugio/.test(st.s) ? 'fundar' : /Bruma/.test(st.s) ? 'bruma' : 'construir'); await ph.ev(`document.querySelector('.actions .main')?.click()`) }
   else if (!(await ph.click('Tirar los dados') || await ph.click('Ir a construir') || await ph.click('Comprar carta') || await ph.click('Terminar turno')) && !reloaded && /Juega/.test(st.s) && seen.size >= 3) {
-    reloaded = true; await tv.shot('tv-partida'); await ph.click('Mesa'); await ph.shot('celular-mesa')
+    reloaded = true; await tv.shot('tv-partida'); await ph.click('Mesa'); await ph.shot('celular-mesa'); await ph.click('Costos'); await ph.shot('celular-costos')
+    if (await ph.ev(`return document.querySelectorAll('.sheet .cost').length`) !== 4 || await tv.ev(`return document.querySelectorAll('.costs .cost').length`) !== 4) errors.push('Faltan costos en pantalla')
     await ph.cdp('Page.reload'); await ph.until(`document.querySelector('.hand')`, 'mano tras recargar')
   }
   await sleep(25)
@@ -83,7 +91,8 @@ const problems = [...new Set(errors)]
 if (!/Ganó/.test(status)) problems.push('La partida no terminó: ' + status)
 if (await ph.ev(`return /\\[object|null|undefined|NaN/.test(document.body.innerText)`)) problems.push('Texto interno visible en el celular')
 if (wide > 390) problems.push(`El celular se desborda a lo ancho: ${wide}px`)
+if (!reasons.size) problems.push('Nunca apareció Comprar carta')
 if (!reloaded) problems.push('No se probó la recarga')
 if (await tv.ev(`return !!document.querySelector('.player b b')`)) problems.push('El nombre se interpretó como HTML')
-console.log(problems.length ? 'FALLA\n' + problems.join('\n') : `OK: ${status}`, '| pantallas:', [...seen].join(', '))
+console.log(problems.length ? 'FALLA\n' + problems.join('\n') : `OK: ${status}`, '| pantallas:', [...seen].join(', '), '| comprar:', [...reasons].join(', '))
 end(problems.length ? 1 : 0)

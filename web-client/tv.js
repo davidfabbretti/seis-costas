@@ -1,5 +1,5 @@
-import { h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
-import { createBoard, badge } from './board.js'
+import { COSTS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
+import { createBoard, badge, pieceIcon, costIcons } from './board.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas-tv'
 let token = storage.get(KEY), game, link, view, online = false, menu = false
@@ -59,6 +59,7 @@ function render() {
           menu && !p.isBot ? btn('Ceder a un bot', act({ type: 'SEAT_TO_BOT', seat: p.id }), '', 'cede' + p.id) : h('strong', {}, String(p.publicPoints), h('small', {}, 'PV')))),
         view.offers.map(o => h('p', { class: 'offer' }, `${view.players[o.from].name} ofrece ${resText(o.give)} por ${resText(o.want)}${o.to != null ? ' a ' + view.players[o.to].name : ''}`)),
         h('ul', { class: 'log' }, view.log.slice(-7).reverse().map(e => h('li', {}, logText(e, view.players)))),
+        h('section', { class: 'costs', 'aria-label': 'Costos' }, COSTS.map(c => h('div', { class: 'cost' }, pieceIcon(c.piece, view.activePlayerId), h('div', {}, h('b', {}, c.name), costIcons(c.cost))))),
         h('div', { class: 'btns' }, !over && btn(view.paused ? 'Reanudar' : 'Pausar', act({ type: view.paused ? 'RESUME' : 'PAUSE' }), view.paused ? 'main' : '', 'pause'), !over && btn(menu ? 'Listo' : 'Asientos', () => { menu = !menu; render() }, '', 'seats'), (over || view.paused) && btn('Menú', home, '', 'home')))))
   }
   (kept && document.getElementById(kept) || app.querySelector('button.main:not([disabled]), button'))?.focus({ preventScroll: true })

@@ -1,5 +1,5 @@
-import { RES, KINDS, CARDS, h, mount, plural, toast, api, storage, connect, logText, resText } from './common.js'
-import { createBoard, resIcon, badge } from './board.js'
+import { RES, KINDS, CARDS, COSTS, h, mount, plural, toast, api, storage, connect, logText, resText } from './common.js'
+import { createBoard, resIcon, badge, pieceIcon, costIcons } from './board.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas'
 const urlCode = location.pathname.match(/^\/j\/([^/]+)/)?.[1]?.toUpperCase() ?? ''
@@ -61,12 +61,21 @@ function status(opts) {
   if (!mine) return `Juega ${who}`
   return { SETUP_SHELTER: 'Elegí dónde fundar un refugio', SETUP_WALKWAY: 'Elegí una pasarela junto al refugio', PRE_ROLL: 'Es tu turno: tirá los dados', MOVE_MIST: 'Elegí a dónde va la Bruma', STEAL: 'Elegí a quién robarle', TRADE: 'Podés intercambiar', BUILD: opts.length ? 'Tocá el mapa para construir' : 'No te alcanza para construir en el mapa' }[p.phase]
 }
+/** Por qué no se puede comprar una carta ahora; null si se puede. */
+function cardBlock() {
+  const p = view.public, cost = COSTS.find(c => c.piece === 'CARD').cost
+  const lack = Object.fromEntries(Object.entries(cost).map(([k, n]) => [k, n - (view.hand[k] ?? 0)]).filter(x => x[1] > 0))
+  if (view.legal.buyCard) return null
+  if (!p.deckCount) return 'No quedan cartas'
+  if (sum(lack)) return `Te falta ${resText(lack)}`
+  return p.phase === 'PRE_ROLL' ? 'Primero tirá los dados' : 'Primero tocá Ir a construir'
+}
 const chips = r => h('span', { class: 'chips' }, KINDS.filter(k => r[k]).map(k => h('span', { class: 'chip', vars: { '--c': RES[k].c } }, resIcon(k), h('b', {}, String(r[k])), h('span', { class: 'sr' }, RES[k].name))))
 
 function stepper(key, max) {
   const d = draft[key] ??= {}
   const set = (k, n) => { d[k] = n; if (!n) delete d[k]; render() }
-  return h('div', { class: 'steps' }, KINDS.map(k => h('div', { class: 'step', vars: { '--c': RES[k].c } }, resIcon(k), h('span', {}, RES[k].name),
+  return h('div', { class: 'steps' }, KINDS.map(k => h('div', { class: 'step', vars: { '--c': RES[k].c } }, resIcon(k), h('span', {}, RES[k].name, h('small', {}, `Tenés ${view.hand[k] ?? 0}`)),
     h('button', { type: 'button', 'aria-label': `Quitar ${RES[k].name}`, disabled: !d[k], onclick: () => set(k, d[k] - 1) }, '−'),
     h('b', {}, String(d[k] ?? 0)),
     h('button', { type: 'button', 'aria-label': `Agregar ${RES[k].name}`, disabled: (d[k] ?? 0) >= max(k), onclick: () => set(k, (d[k] ?? 0) + 1) }, '+'))))
@@ -98,7 +107,8 @@ function sheetContent() {
     draft.to ??= mine ? 'all' : p.activePlayerId
     return ['Proponer intercambio', true, h('h3', {}, 'Entregás'), stepper('give', k => draft.want?.[k] ? 0 : has(k)), h('h3', {}, 'Pedís'), stepper('want', k => draft.give?.[k] ? 0 : 9),
       h('h3', {}, 'A quién'), mine ? choose('to', [['all', 'Toda la mesa'], ...p.players.filter(x => x.id !== view.playerId).map(x => [x.id, x.name])]) : h('p', {}, p.players[p.activePlayerId].name),
-      h('button', { class: 'main', disabled: !sum(draft.give) || !sum(draft.want), onclick: () => act({ type: 'OFFER_CREATE', to: draft.to === 'all' ? null : draft.to, give: draft.give, want: draft.want }) }, 'Proponer')]
+      h('div', { class: 'foot' }, h('p', { role: 'status' }, sum(draft.give) || sum(draft.want) ? `Das ${sum(draft.give) ? resText(draft.give) : '…'}, pedís ${sum(draft.want) ? resText(draft.want) : '…'}` : 'Elegí qué das y qué pedís'),
+      h('button', { class: 'main', disabled: !sum(draft.give) || !sum(draft.want), onclick: () => act({ type: 'OFFER_CREATE', to: draft.to === 'all' ? null : draft.to, give: draft.give, want: draft.want }) }, 'Proponer'))]
   }
   if (sheet === 'cards') return ['Tus cartas', true, !view.cards.length && h('p', {}, 'Todavía no tenés cartas.'),
     view.cards.map(c => h('div', { class: 'card' }, h('div', {}, h('b', {}, CARDS[c.kind][0]), h('p', {}, CARDS[c.kind][1]),
@@ -114,8 +124,11 @@ function sheetContent() {
   }
   if (sheet === 'table') return ['La mesa', true, p.players.map(x => h('div', { class: 'row' }, badge(x.id), h('span', {}, x.name, x.isBot && ' · bot', !x.isBot && !x.connected && ' · desconectado'),
     h('small', {}, [x.publicPoints + ' PV', plural(x.resourceCount, 'recurso', 'recursos'), plural(x.cardCount, 'carta', 'cartas'), plural(x.lookoutsPlayed, 'vigía', 'vigías')].join(' · '), x.hasGreatCrossing && ' · Gran travesía', x.hasCoastGuard && ' · Guardia costera'))),
-    h('h3', {}, 'Últimos sucesos'), h('ul', { class: 'log' }, p.log.slice(-12).reverse().map(e => h('li', {}, logText(e, p.players)))),
-    h('h3', {}, 'Costos'), [['Pasarela', { REED: 1, CORAL: 1 }], ['Refugio', { REED: 1, CORAL: 1, SALT: 1, KELP: 1 }], ['Faro', { SLATE: 3, KELP: 2 }], ['Carta', { SLATE: 1, SALT: 1, KELP: 1 }]].map(([n, r]) => h('div', { class: 'row' }, n, chips(r)))]
+    h('h3', {}, 'Últimos sucesos'), h('ul', { class: 'log' }, p.log.slice(-12).reverse().map(e => h('li', {}, logText(e, p.players))))]
+  if (sheet === 'costs') return ['Costos', true, COSTS.map(c => {
+    const lack = Object.fromEntries(Object.entries(c.cost).map(([k, n]) => [k, n - has(k)]).filter(x => x[1] > 0)), ok = !sum(lack)
+    return h('div', { class: `cost${ok ? ' ok' : ''}` }, pieceIcon(c.piece, view.playerId), h('div', {}, h('b', {}, c.name), ' ', h('small', {}, c.gives), costIcons(c.cost), h('small', { class: 'lack' }, ok ? '✓ Tenés los recursos' : `Te falta: ${resText(lack)}`)))
+  })]
   return null
 }
 
@@ -147,9 +160,9 @@ function render() {
       selected && btn(selected.label, selected.action, 'main'),
       l.roll && btn('Tirar los dados', { type: 'ROLL' }, 'main'),
       l.offer && btn('Proponer', () => open('offer')), Object.keys(l.bankRates).length > 0 && btn('Banco', () => open('bank')),
-      l.buyCard && btn('Comprar carta', { type: 'BUY_CARD' }), l.startBuild && btn('Ir a construir', { type: 'START_BUILD' }, 'main'),
+      (l.roll || l.endTurn) && h('button', { class: 'buy', disabled: !l.buyCard, onclick: () => act({ type: 'BUY_CARD' }) }, 'Comprar carta', cardBlock() && h('small', {}, cardBlock())), l.startBuild && btn('Ir a construir', { type: 'START_BUILD' }, 'main'),
       l.endTurn && !l.startBuild && btn('Terminar turno', { type: 'END_TURN' }, selected ? '' : 'main')),
-    h('nav', {}, btn(`Cartas (${view.cards.length})`, () => open('cards')), btn('Mesa', () => open('table'))),
+    h('nav', {}, btn(`Cartas (${view.cards.length})`, () => open('cards')), btn('Costos', () => open('costs')), btn('Mesa', () => open('table'))),
     content && h('div', { class: 'veil', onclick: e => { if (content[1] && e.target === e.currentTarget) open(null) } }, h('section', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': content[0] },
       h('h2', {}, content[0], content[1] && h('button', { class: 'close', 'aria-label': 'Cerrar', onclick: () => open(null) }, '×')), content.slice(2))))
   const sh = app.querySelector('.sheet'); if (sh) sh.scrollTop = scroll

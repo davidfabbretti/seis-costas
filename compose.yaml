@@ -3,7 +3,7 @@ services:
     build: .
     image: seis-costas-server
     restart: unless-stopped
-    ports: ["8080:8080"]
+    ports: ["${HOST_PORT:-8080}:8080"]
     environment:
       PUBLIC_URL: ${PUBLIC_URL:?Definir PUBLIC_URL en .env}
       TV_PAIRING_CODE: ${TV_PAIRING_CODE:?Definir TV_PAIRING_CODE en .env}

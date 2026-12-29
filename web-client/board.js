@@ -42,6 +42,19 @@ function walkway(a, b, p) {
   return s('g', {}, s('path', { d, stroke: DARK, 'stroke-width': 20 }), s('path', { d, stroke: COLORS[p], 'stroke-width': 14, 'stroke-dasharray': '9 3' }))
 }
 
+export const pieceIcon = (piece, p) => s('svg', { viewBox: '-52 -48 104 74', class: 'piece', 'aria-hidden': 'true' },
+  piece === 'WALKWAY' ? walkway({ x: -75, y: -8 }, { x: 75, y: -8 }, p) : piece === 'SHELTER' ? s('g', { transform: 'translate(0,-6) scale(1.4)' }, shelter(0, 0, p)) : piece === 'LIGHTHOUSE' ? lighthouse(0, 3, p)
+    : s('g', { transform: 'translate(0,-10) rotate(-8)' }, s('rect', { x: -22, y: -31, width: 44, height: 62, rx: 8, fill: COLORS[p], stroke: DARK, 'stroke-width': 4 }), s('path', { d: 'M-12,8q6,-7 12,0t12,0M-12,-6q6,-7 12,0t12,0', fill: 'none', stroke: INK, 'stroke-width': 4, 'stroke-linecap': 'round' })))
+/** Un ícono por unidad, para leer el costo de un vistazo. */
+export const costIcons = cost => s2h('span', 'units', Object.entries(cost).flatMap(([r, n]) => Array.from({ length: n }, () => {
+  const e = s2h('span', 'unit', [resIcon(r)]); e.style.setProperty('--c', RES[r].c); return e
+})), Object.entries(cost).map(([r, n]) => `${n} ${RES[r].name}`).join(', '))
+function s2h(tag, cls, kids, label) {
+  const e = document.createElement(tag); e.className = cls; e.append(...kids)
+  if (label) { e.setAttribute('role', 'img'); e.setAttribute('aria-label', label) }
+  return e
+}
+
 /** Dibuja el tablero. El mapa fijo se arma una vez; después solo cambian piezas y opciones. */
 export function createBoard(label) {
   const fixed = s('g'), live = s('g')
