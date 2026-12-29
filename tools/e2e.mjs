@@ -51,10 +51,11 @@ await tv.until(`document.querySelector('#new')&&document.querySelector('#scene v
 for (const type of ['keyDown', 'keyUp']) await tv.cdp('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined })
 await sleep(1200)
 if (!await tv.ev(`return document.activeElement.id==='new'&&!${hidden}`)) errors.push('La tecla no salteó el video o apretó un botón')
-for (const [w, hh] of [[1280, 720], [1920, 1080]]) {
+for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-menu-' + w)
   if (!await tv.ev(`return [...document.querySelectorAll('.join h1,.join p,.join button')].every(x=>{const r=x.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})`)) errors.push('El menú de la TV no entra en ' + w)
 }
+if (await tv.ev(`return !!document.querySelector('#awake')`)) errors.push('El menú impide que la TV descanse')
 // Instrucciones: se llega desde el menú, las flechas avanzan y al volver no se repite el video.
 await tv.click('Cómo se juega'); await tv.until(`document.querySelectorAll('.rules section').length>10&&document.activeElement.textContent==='Volver'`, 'instrucciones'); await tv.shot('tv-instrucciones')
 await tv.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 }); await sleep(700)
@@ -120,14 +121,22 @@ while (Date.now() < stop) {
   } else if (await touch()) { await snap(/refugio/.test(st.s) ? 'fundar' : /Bruma/.test(st.s) ? 'bruma' : 'construir'); await ph.ev(`document.querySelector('.actions .main')?.click()`) }
   else if (!(await ph.click('Tirar los dados') || await ph.click('Ir a construir') || await ph.click('Comprar carta') || await ph.click('Terminar turno')) && !reloaded && /Juega/.test(st.s) && seen.size >= 3) {
     reloaded = true; await tv.shot('tv-partida')
-    for (const [w, hh] of [[1920, 1080], [1440, 780], [1280, 720]]) {
+    for (const [w, hh] of [[1920, 1080], [1440, 780], [1280, 720], [960, 540]]) {
       await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(120)
-      const g = await tv.ev(`const u=document.querySelector('.plays .log').getBoundingClientRect(),v=[...document.querySelectorAll('.plays li')].map(x=>x.getBoundingClientRect()).filter(r=>r.left<u.right-1),b=document.querySelector('#pause').getBoundingClientRect();return {rows:v.length,cut:v.filter(r=>r.bottom>u.bottom+1).length,ok:b.bottom<=innerHeight}`)
-      if (g.rows < 2 || g.cut || !g.ok) errors.push(`Jugadas mal acomodadas en ${w}x${hh}: ${JSON.stringify(g)}`)
+      const g = await tv.ev(`const u=document.querySelector('.plays .log').getBoundingClientRect(),v=[...document.querySelectorAll('.plays li')].map(x=>x.getBoundingClientRect()).filter(r=>r.left<u.right-1),b=document.querySelector('#pause').getBoundingClientRect();return {rows:v.length,cut:v.filter(r=>r.bottom>u.bottom+1).length,ok:b.bottom<=innerHeight,costos:[...document.querySelectorAll('.costs .cost')].every(c=>{const r=c.getBoundingClientRect();return r.right<=innerWidth*.98&&[...c.querySelectorAll('.unit')].every(x=>x.getBoundingClientRect().right<=r.right)})}`)
+      if (g.rows < (w < 1000 ? 1 : 2) || g.cut || !g.ok || !g.costos) errors.push(`Jugadas mal acomodadas en ${w}x${hh}: ${JSON.stringify(g)}`)
       if (w === 1440) await tv.shot('tv-baja')
+      if (w === 960) { // hay TV que informan este tamaño y además fuerzan un modo oscuro que invierte los colores claros
+        await tv.shot('tv-960')
+        const clip = await tv.ev(`const r=document.querySelector('.costs .cost:nth-child(4) .units').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1}`)
+        const photo = async on => { await tv.cdp('Emulation.setAutoDarkModeOverride', on ? { enabled: true } : {}); await sleep(200); return (await tv.cdp('Page.captureScreenshot', { clip })).data }
+        let same = false; for (let i = 0; i < 4 && !same; i++) same = await photo(true) === await photo(false) // una animación puede pasar por encima
+        if (!same) errors.push('El modo oscuro automático cambia los colores')
+      }
     }
     await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await ph.click('Mesa'); await ph.shot('celular-mesa'); await ph.click('Ayuda'); await ph.shot('celular-ayuda'); await ph.click('Costos'); await ph.shot('celular-costos')
     if (await ph.ev(`return document.querySelectorAll('.sheet .cost').length`) !== 4 || await tv.ev(`return document.querySelectorAll('.costs .cost').length`) !== 4) errors.push('Faltan costos en pantalla')
+    if (await tv.ev(`const v=document.querySelector('#awake'),r=v?.getBoundingClientRect();return !v||v.paused||!v.currentTime||r.width*r.height<innerWidth*innerHeight*.9`)) errors.push('Nada evita el protector de pantalla de la TV')
     if (await tv.ev(`return document.querySelectorAll('.map .award').length`) !== 2) errors.push('Faltan los logros en la TV')
     await noteFx(); await ph.cdp('Page.reload'); await ph.until(`document.querySelector('.hand')`, 'mano tras recargar'); await watchFx(ph)
   }
@@ -170,6 +179,7 @@ await ph.ev(`document.querySelector('#name').value='Ana';document.querySelector(
 for (const i of [1, 2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar la segunda'); await tv.click('Empezar')
 await tv.until(`document.querySelector('#pause')`, 'segunda partida'); await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, 'Terminar partida')
+if (!await tv.ev(`return document.querySelector('#awake').paused`)) problems.push('En pausa la TV no puede descansar')
 await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-pausa')
 await tv.click('Terminar partida'); await tv.until(`document.activeElement.id==='keep'`, 'confirmar en la partida'); await sleep(150); await tv.shot('tv-terminar')
 if (!await tv.ev(`return [...document.querySelectorAll('.btns button,.sure')].every(x=>{const r=x.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth})`)) problems.push('La confirmación no entra en 1280x720')

@@ -1,4 +1,4 @@
-:root { --sea: #0B2A38; --deep: #113747; --line: #3C7285; --text: #E4F0F2; --soft: #A9C6CD; --amber: #FFB62E; --ink: #12303D; }
+:root { --sea: #0B2A38; --deep: #113747; --line: #3C7285; --text: #E4F0F2; --soft: #A9C6CD; --amber: #FFB62E; --ink: #12303D; color-scheme: only light; /* evita que el modo oscuro automático de algunas TV invierta los colores */ }
 * { box-sizing: border-box; margin: 0; }
 html { background: var(--sea); color: var(--text); font: 16px/1.35 "Avenir Next", Nunito, "Segoe UI", system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
 h1 { font-size: 2.6rem; font-weight: 800; color: #FFF6E0; line-height: 1.05; }
@@ -42,9 +42,10 @@ nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; padding-
  
 .cost { display: flex; align-items: center; gap: .7em; background: var(--deep); border: 2px solid transparent; border-radius: 12px; padding: .5em .7em; } .cost.ok { border-color: var(--amber); } .cost .lack { display: block; margin-top: .25rem; } .cost.ok .lack { color: var(--amber); font-weight: 700; }
 .piece { width: 4em; height: 2.9em; flex: none; } .units { display: flex; gap: .2em; margin-top: .15em; } .unit { display: grid; place-items: center; width: 1.75em; height: 1.75em; background: var(--c); border-radius: .45em; } .unit .sym { width: 1.4em; height: 1.4em; }
-.costs { display: grid; grid-template-columns: 1fr 1fr; gap: .8vh .8vw; } .tv .cost { padding: .3em .6em; }
+.costs { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: .8vh .8vw; } .tv .cost { padding: .3em .6em; }
 
-.tv { height: 100vh; overflow: hidden; font-size: clamp(14px, 1.25vw, 26px); } .tv main { height: 100%; padding: 2.5vh 2.5vw; } .tv small { display: block; font-size: .82em; }
+.tv { height: 100vh; overflow: hidden; font-size: clamp(10px, min(1.25vw, 2.3vh), 26px); } /* hay TV que informan 960×540 */
+.tv .table button { min-height: 2.9em; } .tv .cost > div { min-width: 0; flex: 1; } .tv .unit { flex: 0 1 1.75em; min-width: 0; } .tv main { height: 100%; padding: 2.5vh 2.5vw; } .tv small { display: block; font-size: .82em; }
 .table { display: grid; grid-template-columns: 1.45fr 1fr; gap: 2vw; height: 100%; } .table > * { min-height: 0; } .table aside { display: flex; flex-direction: column; gap: 1vh; overflow: hidden; } .plays { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .3em; background: var(--deep); border-radius: 14px; padding: .5em .8em; } .plays h3 { margin: 0; font-size: .9em; }
 /* Columna que envuelve: el renglón que no entra completo pasa a otra columna, fuera de la vista. */
 .plays .log { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-flow: column wrap; align-content: flex-start; font-size: 1em; } .plays li { width: 100%; height: 1.75em; display: flex; align-items: center; gap: .5em; } .plays li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .plays li:first-child { color: var(--text); font-weight: 700; } .plays .badge { width: 1.25em; height: 1.25em; }
@@ -87,3 +88,4 @@ a.button { display: grid; place-items: center; min-height: 48px; padding: .5rem 
 .ritem { display: flex; gap: .8em; align-items: flex-start; padding: .5em 0; } .ritem > svg, .ritem > .count { width: 3em; flex: none; } .ritem > .count { font-weight: 800; color: var(--amber); font-size: 1.1em; } .rres { display: flex; flex-wrap: wrap; gap: .4em; margin-bottom: .6em; }
 .help { font-size: clamp(16px, 1.25vw, 26px); } .help main { max-width: 88em; margin: 0 auto; padding: 1.2em max(1.2em, 3vw) 3em; } .help header { position: sticky; top: 0; z-index: 2; background: var(--sea); display: flex; justify-content: space-between; align-items: center; gap: 1em; padding: .7em 0; margin-bottom: .8em; } .help h1 { font-size: clamp(1.6em, 6.5vw, 2.2em); } .help .rules { columns: 24em; column-gap: 3em; }
 .phone nav { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: .4rem; } .phone nav button { min-width: 0; padding-inline: .2rem; }
+#awake { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: .01; pointer-events: none; }

@@ -2,6 +2,7 @@ import { COSTS, h, s, mount, plural, api, storage, connect, logText, resText, to
 import { createBoard, badge, pieceIcon, costIcons, awards } from './board.js'
 import { play, replay } from './fx.js'
 import { welcome, leave } from './intro.js'
+import { awake } from './awake.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas-tv'
 let token = storage.get(KEY), game, link, view, last, online = false, menu = false, ending = false
@@ -12,7 +13,7 @@ const focus = () => app.querySelector('button.main, input, button')?.focus()
 document.body.addEventListener('intro-end', focus)
 
 function pair(error) {
-  welcome()
+  awake(false); welcome()
   const code = h('input', { id: 'code', autocomplete: 'off', required: true })
   mount(app, h('form', {
     class: 'join', onsubmit: async e => {
@@ -23,7 +24,7 @@ function pair(error) {
   code.focus()
 }
 async function home() {
-  link?.close(); link = view = last = null; menu = ending = false; welcome()
+  link?.close(); link = view = last = null; menu = ending = false; awake(false); welcome()
   let games
   try { games = await api('/api/games', null, token) } catch (x) {
     if (x.status === 401) return pair()
@@ -52,7 +53,7 @@ const qr = () => s('svg', { viewBox: `-3 -3 ${game.qr.length + 6} ${game.qr.leng
 
 const PHASE = { SETUP_SHELTER: 'funda un refugio', SETUP_WALKWAY: 'tiende una pasarela', PRE_ROLL: 'va a tirar los dados', DISCARD: 'espera los descartes', MOVE_MIST: 'mueve la Bruma', STEAL: 'elige a quién robarle', TRADE: 'está intercambiando', BUILD: 'está construyendo' }
 function render() {
-  leave()
+  leave(); awake(!view.paused && view.phase !== 'GAME_OVER')
   if (!view.paused) ending = false
   const kept = document.activeElement?.id
   if (view.phase === 'LOBBY') {
