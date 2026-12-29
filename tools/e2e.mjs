@@ -13,7 +13,7 @@ process.on('exit', () => chrome.kill('SIGKILL')) // tampoco queda abierto si alg
 setTimeout(() => { console.error('FALLA: se agotó el tiempo'); end(1) }, 150_000)
 process.on('unhandledRejection', e => { console.error('FALLA:', e); end(1) })
 const errors = []
-async function page(url, width, height, mobile) {
+async function page(url, width, height, mobile, first) {
   let t
   for (let i = 0; !t && i < 50; i++) try { t = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json() } catch { await sleep(100) }
   const ws = new WebSocket(t.webSocketDebuggerUrl), wait = new Map(); let n = 0
@@ -28,6 +28,7 @@ async function page(url, width, height, mobile) {
   await cdp('Runtime.enable'); await cdp('Log.enable'); await cdp('Page.enable')
   await cdp('Emulation.setFocusEmulationEnabled', { enabled: true }) // las dos páginas cuentan como visibles
   await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile })
+  if (first) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: first })
   await cdp('Page.navigate', { url })
   const ev = async x => (await cdp('Runtime.evaluate', { expression: `(()=>{${x}})()`, returnByValue: true })).result?.value
   const until = async (x, what, tries = 100) => { for (let i = 0; i < tries; i++) { if (await ev(`return !!(${x})`)) return; await sleep(80) } throw new Error('No apareció: ' + what) }
@@ -56,6 +57,15 @@ for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   if (!await tv.ev(`return [...document.querySelectorAll('.join h1,.join p,.join button')].every(x=>{const r=x.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})`)) errors.push('El menú de la TV no entra en ' + w)
 }
 if (await tv.ev(`return !!document.querySelector('#awake')`)) errors.push('El menú impide que la TV descanse')
+// El fondo del menú va y vuelve en bucle. Se acelera: el descanso dura 1 s y los videos corren a 8x.
+const fast = await page(base + '/tv', 960, 540, false, `const st=setTimeout;window.setTimeout=(f,t,...a)=>st(f,t===20000?1000:t,...a);const pl=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){this.playbackRate=8;(window.clips??=[]).push(this.src.split('/').pop());return pl.call(this)}`)
+await fast.until(`window.clips?.length>=5`, 'bucle del fondo', 250)
+if (await fast.ev(`return clips.slice(0,5).join()`) !== 'bienvenida.mp4,regreso.mp4,bienvenida.mp4,regreso.mp4,bienvenida.mp4') errors.push('El fondo no va y vuelve: ' + await fast.ev(`return clips.join()`))
+if (await fast.ev(`return ${hidden}||document.querySelectorAll('#scene video').length>2`)) errors.push('El bucle tapa el menú o acumula videos')
+await fast.ev(`document.querySelector('#new').click()`); await fast.until(`document.querySelector('.url')`, 'sala desde el bucle'); await sleep(1500)
+if (await fast.ev(`return document.querySelectorAll('#scene video').length`)) errors.push('El bucle sigue en la sala')
+await fast.click('Volver'); await fast.until(`document.querySelector('#end0')`, 'menú'); await fast.click('Terminar'); await fast.click('Sí, terminar'); await fast.until(`!document.querySelector('#end0')&&document.querySelector('#new')`, 'menú limpio')
+await fast.cdp('Page.close')
 // Instrucciones: se llega desde el menú, las flechas avanzan y al volver no se repite el video.
 await tv.click('Cómo se juega'); await tv.until(`document.querySelectorAll('.rules section').length>10&&document.activeElement.textContent==='Volver'`, 'instrucciones'); await tv.shot('tv-instrucciones')
 await tv.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown', windowsVirtualKeyCode: 40 }); await sleep(700)

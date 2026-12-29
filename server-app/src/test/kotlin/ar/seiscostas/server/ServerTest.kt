@@ -94,7 +94,7 @@ class ServerTest {
     }
 
     @Test fun `sirve los clientes web y nada más`() = server { c ->
-        for (p in listOf("/", "/tv", "/j/ABC234", "/assets/style.css", "/assets/common.js", "/assets/board.js", "/assets/phone.js", "/assets/tv.js", "/assets/fx.js", "/assets/intro.js", "/assets/bienvenida.mp4", "/assets/faros.jpg", "/assets/bruma.png", "/instrucciones", "/assets/help.js", "/assets/rules.js", "/assets/awake.js", "/assets/quieto.mp4"))
+        for (p in listOf("/", "/tv", "/j/ABC234", "/assets/style.css", "/assets/common.js", "/assets/board.js", "/assets/phone.js", "/assets/tv.js", "/assets/fx.js", "/assets/intro.js", "/assets/bienvenida.mp4", "/assets/faros.jpg", "/assets/bruma.png", "/instrucciones", "/assets/help.js", "/assets/rules.js", "/assets/awake.js", "/assets/quieto.mp4", "/assets/regreso.mp4"))
             assertEquals(HttpStatusCode.OK, c.get(p).status, p)
         for (p in listOf("/assets/logback.xml", "/assets/..%2Flogback.xml")) assertEquals(HttpStatusCode.NotFound, c.get(p).status, p)
     }

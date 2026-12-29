@@ -96,4 +96,4 @@ Si no lo hay, agregar al final de cada prompt: `No text, no people, no boats, no
 ## 4. Qué se usó
 Se generaron las tres fotos (`real-1.jpg`, `real-2.jpg`, `real-3.jpg`) y los clips A (`a.mp4`) y B (`b.mp4`). En las fotos y en el clip A se corrigió el emblema a mano; el B salió bien. El C no se hizo.
 
-La TV usa `web-client/bienvenida.mp4` (los primeros 7 segundos de `a.mp4` y `b.mp4` entero, con un fundido de 1 segundo y sin sonido), `web-client/faros.jpg` (`real-3.jpg` en 1920×1080) y `web-client/bruma.png` (la dibuja `tools/bienvenida.py`).
+La TV usa `web-client/bienvenida.mp4` (los primeros 7 segundos de `a.mp4` y `b.mp4` entero, con un fundido de 1 segundo y sin sonido), `web-client/regreso.mp4` (lo mismo, al revés), `web-client/faros.jpg` (`real-3.jpg` en 1920×1080) y `web-client/bruma.png` (la dibuja `tools/bienvenida.py`).
