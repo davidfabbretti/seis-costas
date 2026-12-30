@@ -203,6 +203,18 @@ for (const reduced of [false, true]) {
     await sleep(2600)
   }
 }
+// Final: pasado el festejo quedan el ganador y las dos acciones, con el foco en «Otra partida»; la mesa sigue sin volver a escanear.
+await tv.until(`document.querySelector('.final')&&document.activeElement.id==='again'`, 'panel del final')
+if (await tv.ev(`return document.querySelector('.final h2').textContent!==document.querySelector('.status').firstChild.textContent`)) problems.push('El panel del final no nombra al ganador')
+for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
+  await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-ganador-' + w)
+  if (!await tv.ev(`const m=document.querySelector('.map').getBoundingClientRect(),f=document.querySelector('.final').getBoundingClientRect();return f.left>=m.left&&f.right<=m.right&&f.top>=0&&f.bottom<=innerHeight&&[...document.querySelectorAll('.final h2,.final p,.final button')].every(x=>{const r=x.getBoundingClientRect();return r.left>=f.left&&r.right<=f.right&&r.bottom<=f.bottom})&&[...document.querySelectorAll('.map .award')].every(a=>{const r=a.getBoundingClientRect();return r.right<=f.left||r.left>=f.right||r.bottom<=f.top})`)) problems.push('El panel del final no entra o tapa un logro en ' + w)
+}
+await tv.click('Otra partida'); await tv.until(`document.querySelector('#pause')&&!document.querySelector('.final')`, 'otra partida en la TV')
+await ph.until(`/refugio|Juega/.test(document.querySelector('.status').textContent)`, 'otra partida en el celular'); await tv.shot('tv-otra'); await ph.shot('celular-otra')
+if (await tv.ev(`return document.querySelector('.player .who b').textContent`) !== '<b>Ana</b>') problems.push('Otra partida no conserva los nombres')
+await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, 'pausa de la otra'); await tv.click('Terminar partida'); await tv.until(`document.activeElement.id==='keep'`, 'confirmar'); await tv.click('Sí, terminar')
+await tv.until(`document.querySelector('.final')`, 'final sin ganador')
 // Terminar una partida en curso: queda sin ganador en la TV y en el celular, y no se ofrece reanudarla.
 await tv.click('Menú'); await tv.until(`document.querySelector('#new')`, 'menú final')
 if (await tv.ev(`return !!document.querySelector('#end0')`)) problems.push('El menú ofrece reanudar una partida ganada')

@@ -64,6 +64,9 @@ nav { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; padding-
 .bit { width: 12px; height: 18px; background: var(--c); border-radius: 3px; }
 .medal { width: 2.6em; height: 2.6em; flex: none; } header .medal { width: 1.7rem; height: 1.7rem; }
 .award { display: flex; align-items: center; gap: .5em; background: var(--deep); border: 3px solid var(--line); border-radius: 14px; padding: .4em .6em; } .award.won { border-color: var(--p); } .award small { display: block; line-height: 1.2; } .award:not(.won) .medal { opacity: .55; } .award.won .worth { color: var(--amber); font-weight: 750; }
+/* Final de la partida: ocupa el lugar del cartel del ganador cuando este se va. */
+.final { position: absolute; left: 50%; top: 20%; transform: translate(-50%, -3.2em); width: max-content; max-width: 96%; display: grid; gap: 1em; padding: 1em 1.2em; background: var(--sea); border: 4px solid var(--c, var(--line)); border-radius: 1em; box-shadow: 0 .4em 1.6em #0009; }
+.won { display: flex; align-items: center; gap: .9em; } .won > div { min-width: 0; } .won h2 { font-size: 2em; line-height: 1.1; overflow-wrap: anywhere; } .won p { color: var(--soft); font-size: 1.1em; } .won .badge { width: 3.4em; height: 3.4em; }
 .tv .dice { transform-origin: right; } .seat small { display: block; }
 .awards { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
 .tv .map { position: relative; } .tv .award { position: absolute; top: 0; left: 0; font-size: .85em; max-width: 13em; } .tv .award[data-a="COAST_GUARD"] { left: auto; right: 0; }

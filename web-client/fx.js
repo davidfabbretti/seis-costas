@@ -5,6 +5,8 @@ import { RES, COLORS, CARDS, h, toast, resText } from './common.js'
 import { resIcon, badge, pieceIcon, awardIcon, dieFace } from './board.js'
 
 const ROLL_MS = 900, FLY_MS = 750
+/** Lo que dura el festejo del ganador. */
+export const WIN_MS = 4000
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const layer = document.body.appendChild(h('div', { id: 'fx', 'aria-hidden': 'true' }))
 let effects = []
@@ -88,6 +90,8 @@ function banner(icon, title, text, color, { delay = 0, ms = 1700, big = false } 
     banners.push({ icon, title, text, color, ms, big }); nextBanner()
   })
 }
+/** El festejo no espera a los carteles anteriores. */
+function clearBanners() { banners.length = 0; layer.querySelectorAll('.banner').forEach(x => x.remove()); showing = false }
 function nextBanner() {
   const map = find('.map'), b = !showing && banners.shift()
   if (!b) return
@@ -128,7 +132,7 @@ function sources(board, p, res, number) {
 export function play(prev, next) {
   if (!prev || document.hidden) return
   const a = prev.public ?? prev, b = next.public ?? next, me = next.playerId, phone = me !== undefined
-  if (a.phase === 'LOBBY' || b.turn < a.turn) return
+  if (a.phase === 'LOBBY' || a.phase === 'GAME_OVER' || b.turn < a.turn) return
   const spot = (p, r) => phone ? p === me ? `[data-r="${r}"]` : null : `[data-p="${p}"] .badge`
   const events = news(a.log, b.log), rolled = events.find(e => e.kind === 'ROLL'), land = rolled ? ROLL_MS + 100 : 0
   const name = p => b.players[p].name, mine = p => phone && p === me
@@ -161,7 +165,7 @@ export function play(prev, next) {
       banner(awardIcon(e.kind), e.kind === 'COAST_GUARD' ? 'Guardia costera' : 'Gran travesía', `${mine(e.actor) ? '¡Es tuya!' : 'Es de ' + name(e.actor)} +2 PV`, COLORS[e.actor], { big: true, ms: 2600 })
       effect(`[data-a="${e.kind}"]`, POP, 700, 300)
     }
-    if (e.kind === 'WIN') { banners.length = 0; banner(badge(e.actor), mine(e.actor) ? '¡Ganaste!' : `¡Ganó ${name(e.actor)}!`, `${e.amount} puntos de victoria`, COLORS[e.actor], { big: true, ms: 4000 }); confetti(COLORS[e.actor]) }
+    if (e.kind === 'WIN') { later(0, clearBanners); banner(badge(e.actor), mine(e.actor) ? '¡Ganaste!' : `¡Ganó ${name(e.actor)}!`, `${e.amount} puntos de victoria`, COLORS[e.actor], { big: true, ms: WIN_MS }); confetti(COLORS[e.actor]) }
   }
   // Fichas nuevas y la Bruma, por diferencia de tablero.
   b.board.vertices.forEach((v, i) => { if (v.building !== a.board.vertices[i]?.building) effect(`[data-k="v${v.id}"]`, DROP, 520) })

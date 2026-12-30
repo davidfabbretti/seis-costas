@@ -43,6 +43,7 @@ const SECTIONS = [
     'Desde la TV se puede pausar. La partida se guarda sola y se retoma con “Reanudar”.',
     'Si se corta tu conexión, al minuto un bot juega por vos. Cuando volvés, recuperás tu lugar.',
     'Si no queda ningún celular conectado, los bots esperan y la partida sigue cuando alguien vuelve.',
-    'Para dejarla sin terminar: pausá en la TV y elegí “Terminar partida”. Queda sin ganador y no se puede reanudar.')]],
+    'Para dejarla sin terminar: pausá en la TV y elegí “Terminar partida”. Queda sin ganador y no se puede reanudar.',
+    'Al terminar, “Otra partida” en la TV arranca de nuevo con la misma mesa, sin volver a escanear.')]],
 ]
 export const rules = () => h('div', { class: 'rules' }, SECTIONS.map(([title, body]) => h('section', {}, h('h3', {}, title), body())))

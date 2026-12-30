@@ -56,6 +56,8 @@ data class PlayCard(
 @Serializable @SerialName("PAUSE") data object Pause : TableAction
 @Serializable @SerialName("RESUME") data object Resume : TableAction
 @Serializable @SerialName("SEAT_TO_BOT") data class SeatToBot(val seat: PlayerId) : TableAction
+/** Otra partida con la misma mesa, una vez terminada la anterior. */
+@Serializable @SerialName("REMATCH") data object Rematch : TableAction
 
 @Serializable
 enum class Role { TV, PLAYER }

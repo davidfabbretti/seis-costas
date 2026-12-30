@@ -12,6 +12,7 @@ Cuatro familias de fareros se reparten un archipiélago cubierto por una bruma q
 - Si a alguien se le corta la conexión, vuelve a su lugar. Si tarda más de un minuto, un bot juega por él hasta que regrese.
 - La partida se guarda sola y se puede reanudar después de apagar el servidor.
 - Desde la TV se puede terminar una partida sin completarla: queda sin ganador.
+- Al terminar, la TV muestra quién ganó y ofrece otra partida con la misma mesa, sin volver a escanear, o ir al menú.
 - Las instrucciones del juego están en `/instrucciones`, en el menú de la TV y en «Ayuda» en el celular.
 - Funciona sin internet dentro de la red de casa.
 

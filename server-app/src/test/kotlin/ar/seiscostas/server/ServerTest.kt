@@ -108,6 +108,23 @@ class ServerTest {
         c.json("/api/games/$now/end", "{}", tv); repeat(2) { assertFalse(list().getValue(now)) }
     }
 
+    @Test fun `otra partida vuelve a figurar abierta en la lista`() = server { c ->
+        val tv = c.pair(); val g = c.json("/api/games", "{}", tv).read<GameResponse>()
+        val me = c.json("/api/join", """{"joinCode":"${g.joinCode}","name":"Ana"}""").read<JoinResponse>()
+        suspend fun listed() = c.get("/api/games") { bearerAuth(tv) }.read<List<SavedGame>>().single().let { it.finished to it.live }
+        c.webSocket("/ws") tv@{
+            suspend fun order(id: String, a: Action) { say(Command(gameId = g.gameId, cmdId = id, action = a)); while (true) { val m = hear(); assertFalse(m is Reject, "$m"); if (m is Ack && m.cmdId == id) break } }
+            say(Hello(gameId = g.gameId, role = Role.TV, token = tv)); hear()
+            (1..3).forEach { order("b$it", AddBot(it)) }
+            c.webSocket("/ws") {
+                say(Hello(gameId = g.gameId, role = Role.PLAYER, token = me.playerToken)); hear()
+                order("s", StartGame)
+                c.json("/api/games/${g.gameId}/end", "{}", tv); repeat(2) { assertEquals(true to false, listed()) }
+                order("r", Rematch); assertEquals(false to true, listed())
+            }
+        }
+    }
+
     @Test fun `con una partida abierta no se crea ni se reanuda otra sin confirmarlo`() = server { c ->
         val tv = c.pair()
         suspend fun ask(body: String) = c.json("/api/games", body, tv)

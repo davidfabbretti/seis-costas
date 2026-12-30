@@ -49,7 +49,7 @@ interface GameStore {
 | `STEAL` | elegir jugador (L4) | `resumePhase` |
 | `TRADE` | ofertas, banco, puertos, carta | `BUILD` |
 | `BUILD` | construir, comprar, carta | `PRE_ROLL` del siguiente |
-| `GAME_OVER` | — | — |
+| `GAME_OVER` | la TV pide otra partida (`REMATCH`) | `SETUP_SHELTER` |
 
 - `resumePhase` es `TRADE` tras un 7 (L5) y la fase de origen tras un Vigía (D3).
 - No se vuelve de `BUILD` a `TRADE` (T1). `END_TURN` vale en ambas.
@@ -83,7 +83,7 @@ interface GameStore {
 
 - El QR se arma con `PUBLIC_URL`. El código para emparejar la TV se configura con `TV_PAIRING_CODE`.
 - Las llamadas de la TV llevan `Authorization: Bearer <tvToken>`. Diez códigos errados por minuto desde una misma dirección devuelven 429.
-- Una partida terminada no se puede reanudar: `resume` devuelve 404.
+- Una partida terminada no se puede reanudar: `resume` devuelve 404. Mientras siga abierta en la TV se puede jugar otra con `REMATCH`.
 - Hay una sola partida activa. Al arrancar, el servidor carga en pausa la última sin terminar.
 - Los tokens viajan en el primer mensaje del WebSocket, no en la URL. El servidor guarda solo su hash.
 - El celular conserva `gameId`, `playerId` y `playerToken` en `localStorage`. Una conexión nueva reemplaza a la anterior del mismo asiento.
@@ -116,7 +116,7 @@ Del servidor al cliente:
 | Rol | Acciones |
 |---|---|
 | Jugador | `PLACE_SHELTER`, `PLACE_WALKWAY`, `ROLL`, `DISCARD`, `MOVE_MIST`, `STEAL`, `BANK_TRADE`, `OFFER_CREATE`, `OFFER_ACCEPT`, `OFFER_REJECT`, `OFFER_CANCEL`, `START_BUILD`, `BUILD_WALKWAY`, `BUILD_SHELTER`, `BUILD_LIGHTHOUSE`, `BUY_CARD`, `PLAY_CARD`, `END_TURN` |
-| TV | `ADD_BOT`, `START_GAME`, `PAUSE`, `RESUME`, `SEAT_TO_BOT` |
+| TV | `ADD_BOT`, `START_GAME`, `PAUSE`, `RESUME`, `SEAT_TO_BOT`, `REMATCH` |
 
 ### Ofertas
 ```json
@@ -156,6 +156,7 @@ Del servidor al cliente:
 - Sin TV ni celulares conectados, la partida se pausa sola.
 - X14: con la TV pero sin ningún celular jugando, nada avanza y `paused` sigue en `false`; los clientes lo deducen de `connected` e `isBot`. Al volver un celular sigue sola, con los plazos desde cero.
 - En el lobby, un asiento libre tiene nombre vacío. `START_GAME` exige los cuatro ocupados y un celular conectado. `ADD_BOT`, `START_GAME` y `SEAT_TO_BOT` responden `PHONE_REQUIRED` si dejarían la mesa sin ninguno (X14).
+- `REMATCH` solo vale en `GAME_OVER` (`WRONG_PHASE`) y con un celular conectado (`PHONE_REQUIRED`, X14). Empieza enseguida otra partida, con tablero, mazo y primer jugador nuevos, en la misma sala: conserva `gameId`, `joinCode`, asientos, nombres, bots y credenciales, así nadie vuelve a escanear. El autoguardado de la partida terminada se reemplaza.
 
 ## 10. Configuración
 | Variable | Uso |

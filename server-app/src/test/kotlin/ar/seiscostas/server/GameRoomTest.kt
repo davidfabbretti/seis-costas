@@ -204,6 +204,30 @@ class GameRoomTest {
         assertEquals(rev, store.last!!.rev)
     }
 
+    @Test fun `otra partida conserva la mesa y las credenciales`() = runBlocking<Unit> {
+        val t = table(2); val r = t.room; val before = store.last!!
+        assertEquals("WRONG_PHASE", r.code(t.tv, Rematch))
+        r.finish()
+        assertEquals("TV_ONLY", r.code(t.phones[0], Rematch))
+        store.broken = true; assertEquals("STORAGE_ERROR", r.code(t.tv, Rematch)); assertTrue(r.over); store.broken = false
+        t.phones.forEach { r.detach(it) }
+        assertEquals("PHONE_REQUIRED", r.code(t.tv, Rematch)) // X14
+        val back = Client(0); r.attach(back); back.drain()
+        val rev = store.last!!.rev
+        t.tv.drain(); r.handle(t.tv, Command(gameId = "g", cmdId = "otra", action = Rematch))
+        val v = t.tv.tvView(); val after = store.last!!
+        assertEquals(Phase.SETUP_SHELTER to null, v.phase to v.winnerId); assertFalse(v.paused)
+        assertTrue(after.rev > rev); assertTrue(after.started)
+        assertEquals(before.seats to before.joinCode, after.seats to after.joinCode)
+        assertNotEquals(before.state.deck, after.state.deck)
+        assertEquals(before.seats.map { it.name }, after.state.players.map { it.name })
+        assertEquals(0, r.seatFor(t.tokens[0]))
+        assertEquals(Phase.SETUP_SHELTER, ((back.drain().last() as StateMessage).view as PrivatePlayerState).publicState.phase)
+        assertEquals("WRONG_PHASE", r.code(t.tv, Rematch))
+        r.handle(t.tv, Command(gameId = "g", cmdId = "otra", action = Rematch)) // el reintento no arranca otra más
+        assertEquals(after, store.last)
+    }
+
     @Test fun `una partida cerrada no acepta conexiones, comandos ni guardados`() = runBlocking<Unit> {
         val t = table(4); val p = t.phones[store.last!!.state.active]
         t.room.close(); val rev = store.last!!.rev

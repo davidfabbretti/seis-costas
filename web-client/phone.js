@@ -55,7 +55,7 @@ function status(opts) {
   const p = view.public, mine = p.activePlayerId === view.playerId, who = p.players[p.activePlayerId].name
   if (!online) return 'Reconectando…'
   if (p.phase === 'LOBBY') return 'Esperando que empiece la partida en la TV'
-  if (p.phase === 'GAME_OVER') return p.winnerId == null ? 'La partida se terminó sin ganador' : p.winnerId === view.playerId ? '¡Ganaste la partida!' : `Ganó ${p.players[p.winnerId].name}`
+  if (p.phase === 'GAME_OVER') return (p.winnerId == null ? 'La partida se terminó sin ganador' : p.winnerId === view.playerId ? '¡Ganaste la partida!' : `Ganó ${p.players[p.winnerId].name}`) + '. En la TV pueden empezar otra'
   if (p.paused) return 'Partida en pausa'
   if (!hasPhone(p.players)) return 'No queda nadie jugando: recargá la página para volver'
   if (p.players[view.playerId].isBot) return 'Un bot está jugando por vos'

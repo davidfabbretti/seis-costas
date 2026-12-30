@@ -1,11 +1,12 @@
-import { credit, hasPhone, COSTS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
+import { credit, hasPhone, COLORS, COSTS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
 import { createBoard, badge, pieceIcon, costIcons, awards } from './board.js'
-import { play, replay } from './fx.js'
+import { play, replay, WIN_MS } from './fx.js'
 import { welcome, leave } from './intro.js'
 import { awake } from './awake.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas-tv'
 let token = storage.get(KEY), game, link, view, last, online = false, menu = false, ending = false
+let cheer // festejo en curso: el panel del final espera a que termine
 let visit = 0, poll, undo // menú: visita actual, próxima consulta y cómo cancelar la pregunta abierta
 const POLL = 3000
 const quit = () => { clearTimeout(poll); undo = null; return ++visit }
@@ -28,7 +29,7 @@ function pair(error) {
 }
 /** Menú. Se actualiza solo: si otra pantalla abre una partida, aparece primera para unirse. */
 async function home() {
-  link?.close(); link = view = last = null; menu = ending = false; awake(false); welcome()
+  link?.close(); link = view = last = null; cheer = clearTimeout(cheer); menu = ending = false; awake(false); welcome()
   const mine = quit()
   let games, failed = false, joined = new Set()
   const go = body => async () => { try { game = await api('/api/games', body, token); start() } catch (x) { if (x.code === 'GAME_LIVE') return taken(body); toast(x.message); if (x.status === 404) home() } }
@@ -77,7 +78,12 @@ async function end(id, then) { try { await api(`/api/games/${id}/end`, {}, token
 function start() {
   quit()
   link = connect({
-    gameId: game.gameId, role: 'TV', token, onState: v => { const prev = last; view = last = v; online = true; render(); play(prev, v) }, onStatus: ok => { online = ok; if (!ok) last = null; if (view) render() },
+    gameId: game.gameId, role: 'TV', token, onState: v => {
+      const prev = last; view = last = v; online = true
+      if (v.phase !== 'GAME_OVER') cheer = clearTimeout(cheer)
+      else if (prev && prev.phase !== 'GAME_OVER' && v.winnerId != null) cheer = setTimeout(() => { cheer = null; if (view?.phase === 'GAME_OVER') render() }, WIN_MS)
+      render(); play(prev, v)
+    }, onStatus: ok => { online = ok; if (!ok) last = null; if (view) render() },
     onFatal: () => { storage.del(KEY); token = null; pair('Hay que emparejar de nuevo.') },
     onGone: () => { toast('Esa partida ya no está abierta.'); home() },
   })
@@ -85,6 +91,13 @@ function start() {
 const act = a => () => link.act(a)
 const qr = () => s('svg', { viewBox: `-3 -3 ${game.qr.length + 6} ${game.qr.length + 6}`, class: 'qr', role: 'img', 'aria-label': 'Código QR para entrar', 'shape-rendering': 'crispEdges' },
   s('rect', { x: -3, y: -3, width: '100%', height: '100%', fill: '#fff' }), s('path', { fill: '#000', d: game.qr.flatMap((r, y) => [...r].map((c, x) => c === '1' ? `M${x},${y}h1v1h-1z` : '')).join('') }))
+
+/** Final de la partida: queda el ganador y qué hacer después. */
+function finale() {
+  const w = view.players[view.winnerId], ready = hasPhone(view.players)
+  return h('section', { class: 'final', vars: w && { '--c': COLORS[w.id] } }, h('div', { class: 'won' }, w && badge(w.id), h('div', {}, h('h2', {}, w ? `¡Ganó ${w.name}!` : 'Partida terminada'), h('p', {}, w ? `${w.publicPoints} puntos de victoria` : 'Quedó sin ganador'))),
+    h('div', { class: 'btns' }, h('button', { class: ready ? 'main' : '', id: 'again', disabled: !ready || !online, onclick: act({ type: 'REMATCH' }) }, ready ? 'Otra partida' : 'Falta conectar un celular'), btn('Menú', home, ready ? '' : 'main', 'home')))
+}
 
 const PHASE = { SETUP_SHELTER: 'funda un refugio', SETUP_WALKWAY: 'tiende una pasarela', PRE_ROLL: 'va a tirar los dados', DISCARD: 'espera los descartes', MOVE_MIST: 'mueve la Bruma', STEAL: 'elige a quién robarle', TRADE: 'está intercambiando', BUILD: 'está construyendo' }
 function render() {
@@ -100,7 +113,7 @@ function render() {
   } else {
     board.update(view.board)
     const active = view.players[view.activePlayerId], over = view.phase === 'GAME_OVER'
-    mount(app, h('div', { class: 'table' }, h('div', { class: 'map' }, board.svg, awards(view.players)),
+    mount(app, h('div', { class: 'table' }, h('div', { class: 'map' }, board.svg, awards(view.players), over && !cheer && finale()),
       h('aside', {},
         h('p', { class: 'status', role: 'status' }, !online ? 'Reconectando…' : over ? view.winnerId == null ? 'Partida terminada, sin ganador' : `¡Ganó ${view.players[view.winnerId].name}!` : view.paused ? 'Partida en pausa' : !hasPhone(view.players) ? 'Esperando un celular' : `${active.name} ${PHASE[view.phase]}`, view.dice.length > 0 && h('span', { class: 'dice' }, view.dice.map(d => h('i', {}, String(d))))),
         view.players.map(p => h('div', { class: `player${p.id === view.activePlayerId ? ' active' : ''}`, 'data-p': p.id }, badge(p.id), h('div', {}, h('p', { class: 'who' }, h('b', {}, p.name), h('small', {}, [p.isBot && 'Bot', !p.isBot && !p.connected && 'Desconectado', p.hasGreatCrossing && 'Gran travesía', p.hasCoastGuard && 'Guardia costera'].filter(Boolean).join(' · '))), h('small', {}, [plural(p.resourceCount, 'recurso', 'recursos'), plural(p.cardCount, 'carta', 'cartas'), plural(p.lookoutsPlayed, 'vigía', 'vigías'), `travesía ${p.crossingLength}`].join(' · '))),
@@ -110,9 +123,9 @@ function render() {
         h('section', { class: 'costs', 'aria-label': 'Costos' }, COSTS.map(c => h('div', { class: 'cost' }, pieceIcon(c.piece, view.activePlayerId), h('div', {}, h('b', {}, c.name), costIcons(c.cost))))),
         ending && !over && view.paused ? h('div', { class: 'btns' }, h('p', { class: 'sure', role: 'alert' }, '¿Terminar la partida? Queda sin ganador y no se puede reanudar.'),
           btn('No, volver', () => { ending = false; render() }, 'main', 'keep'), btn('Sí, terminar', () => end(game.gameId, () => { ending = false }), '', 'end')) :
-        h('div', { class: 'btns' }, !over && btn(view.paused ? 'Reanudar' : 'Pausar', act({ type: view.paused ? 'RESUME' : 'PAUSE' }), view.paused ? 'main' : '', 'pause'), !over && btn(menu ? 'Listo' : 'Asientos', () => { menu = !menu; render() }, '', 'seats'), !over && view.paused && btn('Terminar partida', () => { ending = true; menu = false; render() }, '', 'finish'), (over || view.paused) && btn('Menú', home, '', 'home')))))
+        h('div', { class: 'btns' }, !over && btn(view.paused ? 'Reanudar' : 'Pausar', act({ type: view.paused ? 'RESUME' : 'PAUSE' }), view.paused ? 'main' : '', 'pause'), !over && btn(menu ? 'Listo' : 'Asientos', () => { menu = !menu; render() }, '', 'seats'), !over && view.paused && btn('Terminar partida', () => { ending = true; menu = false; render() }, '', 'finish'), !over && view.paused && btn('Menú', home, '', 'home')))))
   }
-  (kept && document.getElementById(kept) || app.querySelector('button.main:not([disabled]), button'))?.focus({ preventScroll: true })
+  (kept && document.getElementById(kept) || app.querySelector('button.main:not([disabled]), button:not([disabled])'))?.focus({ preventScroll: true })
   replay()
 }
 /** Botón Atrás del control: deshace un paso. Falso si no queda nada que deshacer y la app puede cerrarse (docs/android-tv.md). */

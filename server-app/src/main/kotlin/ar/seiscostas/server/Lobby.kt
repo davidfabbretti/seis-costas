@@ -24,12 +24,13 @@ class Lobby(private val store: GameStore, private val cfg: Config, private val c
     private val lock = Mutex()
     @Volatile var room: GameRoom? = null; private set
 
-    /** Las terminadas no cambian más: se leen una sola vez, porque las TV consultan la lista seguido. */
+    /** Las terminadas no cambian más, salvo la que está en la sala, que admite otra partida: se leen una sola vez, porque las TV consultan la lista seguido. */
     private val ended = ConcurrentHashMap<String, SavedGame>()
 
     fun saved(): List<SavedGame> = store.list().mapNotNull { id ->
+        val current = id == room?.gameId // antes de leer: si cambia en el medio, no queda anotado un dato viejo
         try {
-            ended[id] ?: store.load(id)?.let { s -> SavedGame(id, s.savedAt, s.seats.map { it.name }, s.over) }?.also { if (it.finished) ended[id] = it }
+            ended[id]?.takeIf { !current } ?: store.load(id)?.let { s -> SavedGame(id, s.savedAt, s.seats.map { it.name }, s.over) }?.also { if (it.finished && !current) ended[id] = it }
         } catch (e: Exception) { log.warn("No se puede leer la partida {}: {}", id, e.message); null }
     }
 

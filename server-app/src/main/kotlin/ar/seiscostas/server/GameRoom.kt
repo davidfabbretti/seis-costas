@@ -204,6 +204,13 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
                 if (seats.none { it !== s && it.byPhone }) return PHONE_REQUIRED
                 s.takeover = true
             }
+            Rematch -> {
+                if (!started || !over) return EngineResult.Rejected("WRONG_PHASE")
+                if (waiting) return PHONE_REQUIRED
+                val fresh = GameEngine.newGame(seats.map { it.info.name }, Secrets.seed())
+                persist(fresh)
+                state = fresh; discardUntil = null; resume()
+            }
         }
         return null
     }
