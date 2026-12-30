@@ -125,13 +125,14 @@ while (![...tvs, ...phones].every(p => p.view)) await sleep(20)
 tvs[0].cmd({ type: 'START_GAME' })
 
 while (turn < CHAOS_TURNS && phase !== 'GAME_OVER') { await sleep(60); pick([...phones, ...phones, ...tvs]).cut() }
-// Sin más cortes, todos tienen que quedar en el mismo estado; después los bots terminan la partida.
+// Sin más cortes, todos tienen que quedar en el mismo estado; después la terminan un celular y tres bots (X14).
 await sleep(500)
 phones.forEach(p => p.play = null)
 await sleep(500)
 assert.equal(new Set([...tvs, ...phones].map(p => p.rev)).size, 1, 'quedaron clientes atrasados')
 assert.equal([...tvs, ...phones].reduce((a, p) => a + p.pending.size, 0), 0, 'quedaron comandos sin respuesta')
-if (phase !== 'GAME_OVER') for (const s of seats) tvs[0].cmd({ type: 'SEAT_TO_BOT', seat: s.playerId })
+phones[0].play = play
+if (phase !== 'GAME_OVER') for (const s of seats.slice(1)) tvs[0].cmd({ type: 'SEAT_TO_BOT', seat: s.playerId })
 const winner = await done
 const { rechazos, ...rest } = stats
 console.log(`OK: ganó ${winner.name}; ${turn} turnos, los primeros ${CHAOS_TURNS} con cortes; vistas comparadas: ${compared};`, JSON.stringify(rest), 'rechazos:', JSON.stringify(rechazos))

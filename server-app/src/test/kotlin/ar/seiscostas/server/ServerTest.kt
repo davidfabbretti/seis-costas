@@ -39,12 +39,15 @@ class ServerTest {
             assertEquals("http://192.168.0.10:8080/j/${game.joinCode}", game.joinUrl)
             assertTrue(game.qr.size >= 21 && game.qr.all { it.length == game.qr.size })
             me = c.json("/api/join", """{"joinCode":"${game.joinCode}","name":"Ana"}""").read()
-            c.webSocket("/ws") {
+            c.webSocket("/ws") tv@{
                 say(Hello(gameId = game.gameId, role = Role.TV, token = tv))
                 assertEquals("Ana", (((hear() as StateMessage).view) as PublicTvState).players[0].name)
                 (1..3).forEach { say(Command(gameId = game.gameId, cmdId = "b$it", action = AddBot(it))) }
-                say(Command(gameId = game.gameId, cmdId = "s", action = StartGame))
-                while ((hear() as? Ack)?.cmdId != "s") Unit
+                c.webSocket("/ws") { // X14: hace falta un celular conectado para empezar
+                    say(Hello(gameId = game.gameId, role = Role.PLAYER, token = me.playerToken)); hear()
+                    this@tv.say(Command(gameId = game.gameId, cmdId = "s", action = StartGame))
+                    while (true) { val m = this@tv.hear(); if (m is Ack && m.cmdId == "s") break; assertFalse(m is Reject, "$m") }
+                }
             }
         }
         server { c ->
@@ -91,6 +94,38 @@ class ServerTest {
         assertEquals(HttpStatusCode.OK, end(now.gameId)); assertEquals(HttpStatusCode.OK, end(now.gameId)); assertEquals(emptyList(), open())
         for (g in listOf(old, now)) assertEquals(HttpStatusCode.NotFound, c.json("/api/games", """{"resume":"${g.gameId}"}""", tv).status)
         assertEquals(HttpStatusCode.Conflict, c.json("/api/join", """{"joinCode":"${now.joinCode}","name":"Ana"}""").status)
+    }
+
+    @Test fun `la lista marca la partida que está abierta en alguna pantalla`() = server { c ->
+        val tv = c.pair()
+        suspend fun list() = c.get("/api/games") { bearerAuth(tv) }.read<List<SavedGame>>().associate { it.gameId to it.live }
+        val old = c.json("/api/games", "{}", tv).read<GameResponse>().gameId; val now = c.json("/api/games", "{}", tv).read<GameResponse>().gameId
+        assertEquals(mapOf(old to false, now to false), list())
+        c.webSocket("/ws") {
+            say(Hello(gameId = now, role = Role.TV, token = tv)); hear()
+            assertEquals(mapOf(old to false, now to true), list())
+        }
+        c.json("/api/games/$now/end", "{}", tv); repeat(2) { assertFalse(list().getValue(now)) }
+    }
+
+    @Test fun `con una partida abierta no se crea ni se reanuda otra sin confirmarlo`() = server { c ->
+        val tv = c.pair()
+        suspend fun ask(body: String) = c.json("/api/games", body, tv)
+        val old = ask("{}").read<GameResponse>().gameId; val now = ask("{}").read<GameResponse>().gameId
+        c.webSocket("/ws") {
+            say(Hello(gameId = now, role = Role.TV, token = tv)); hear()
+            for (body in listOf("{}", """{"resume":"$old"}""")) ask(body).let {
+                assertEquals(HttpStatusCode.Conflict to "GAME_LIVE", it.status to it.read<ErrorResponse>().code)
+            }
+            assertEquals(now, ask("""{"resume":"$now"}""").read<GameResponse>().gameId) // unirse siempre se puede
+            assertEquals(old, ask("""{"resume":"$old","replace":true}""").read<GameResponse>().gameId)
+            assertEquals(4404, closeReason.await()?.code?.toInt())
+        }
+        assertEquals(HttpStatusCode.OK, ask("{}").status) // sin nadie conectado no hace falta
+    }
+
+    @Test fun `se identifica sin pedir credenciales`() = server { c ->
+        assertEquals(InfoResponse("seis-costas", PROTOCOL_VERSION), c.get("/api/info").read())
     }
 
     @Test fun `sirve los clientes web y nada más`() = server { c ->

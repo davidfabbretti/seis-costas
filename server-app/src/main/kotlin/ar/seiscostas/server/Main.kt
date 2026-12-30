@@ -21,10 +21,12 @@ import kotlin.time.Duration.Companion.seconds
 
 @Serializable data class PairRequest(val code: String)
 @Serializable data class PairResponse(val tvToken: String)
-@Serializable data class GameRequest(val resume: String? = null)
+@Serializable data class GameRequest(val resume: String? = null, val replace: Boolean = false)
 @Serializable data class GameResponse(val gameId: String, val joinCode: String, val joinUrl: String, val qr: List<String>)
 @Serializable data class JoinRequest(val joinCode: String, val name: String)
 @Serializable data class JoinResponse(val gameId: String, val playerId: PlayerId, val playerToken: String)
+/** Para que una app reconozca que la dirección es de un servidor de Seis Costas. */
+@Serializable data class InfoResponse(val app: String, val protocol: Int)
 @Serializable data class ErrorResponse(val code: String)
 
 fun main() {
@@ -76,6 +78,7 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
 
     routing {
         get("/health") { call.respondText("ok") }
+        get("/api/info") { call.respond(InfoResponse("seis-costas", PROTOCOL_VERSION)) }
 
         get("/") { call.asset("index.html") }
         get("/j/{joinCode}") { call.asset("index.html") }
@@ -89,15 +92,16 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
                 call.respond(PairResponse(withContext(Dispatchers.IO) { tokens.issue() }))
         }
 
-        get("/api/games") { if (call.isTv()) call.respond(withContext(Dispatchers.IO) { lobby.saved() }) }
+        get("/api/games") { if (call.isTv()) call.respond(withContext(Dispatchers.IO) { lobby.list() }) }
 
         post("/api/games") {
             if (!call.isTv()) return@post
             val req = call.body<GameRequest>() ?: return@post
             val room = try {
-                withContext(Dispatchers.IO) { if (req.resume == null) lobby.create() else lobby.open(req.resume) }
+                withContext(Dispatchers.IO) { if (req.resume == null) lobby.create(req.replace) else lobby.open(req.resume, req.replace) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
+                if (e is GameLive) return@post call.fail(HttpStatusCode.Conflict, "GAME_LIVE")
                 call.application.log.warn("No se pudo abrir la partida", e)
                 return@post call.fail(HttpStatusCode.Conflict, "CANNOT_OPEN")
             } ?: return@post call.fail(HttpStatusCode.NotFound, "NOT_FOUND")

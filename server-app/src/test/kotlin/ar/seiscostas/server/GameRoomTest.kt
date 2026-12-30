@@ -1,6 +1,9 @@
 package ar.seiscostas.server
 
+import ar.seiscostas.ai.HeuristicBot
+import ar.seiscostas.ai.Profile
 import ar.seiscostas.engine.GameEngine
+import ar.seiscostas.engine.toPrivatePlayerState
 import ar.seiscostas.persistence.*
 import ar.seiscostas.protocol.*
 import kotlinx.coroutines.*
@@ -135,10 +138,56 @@ class GameRoomTest {
         assertTrue(tv.tvView().paused)
     }
 
-    @Test fun `una mesa de bots termina la partida`() = runBlocking<Unit> {
-        val t = table(0); var i = 0
-        while (store.last!!.state.winner == null && i++ < 20_000) { now += 500; t.room.tick(); t.tv.drain() }
+    @Test fun `un celular y tres bots terminan la partida`() = runBlocking<Unit> {
+        val t = table(1); val me = HeuristicBot(Profile.entries[0]); var i = 0
+        while (store.last!!.state.winner == null && i++ < 20_000) {
+            now += 500; t.room.tick(); t.tv.drain()
+            me.choose(store.last!!.state.toPrivatePlayerState(0), true)?.let { t.room.cmd(t.phones[0], it) }
+        }
         assertNotNull(store.last!!.state.winner)
+    }
+
+    @Test fun `X14 sin un celular no se llena de bots ni empieza`() = runBlocking<Unit> {
+        val r = room(); val tv = Client(null); r.attach(tv)
+        (0..2).forEach { assertNull(r.code(tv, AddBot(it))) }
+        assertEquals("PHONE_REQUIRED", r.code(tv, AddBot(3)))
+        val seat = r.join("Ana")!!.seat
+        assertEquals("PHONE_REQUIRED", r.code(tv, StartGame)) // entró, pero no está conectada
+        r.attach(Client(seat))
+        assertNull(r.code(tv, StartGame))
+    }
+
+    @Test fun `X14 si se van todos los celulares los bots esperan hasta que vuelva uno`() = runBlocking<Unit> {
+        val t = table(1); val p = t.phones[0]
+        assertEquals("PHONE_REQUIRED", t.room.code(t.tv, SeatToBot(0)))
+        t.room.detach(p); val rev = store.last!!.rev
+        repeat(20) { now += 30_000; t.room.tick() }
+        assertEquals(rev, store.last!!.rev)
+        val v = t.tv.tvView(); assertFalse(v.paused); assertFalse(v.players[0].isBot)
+        val back = Client(0); t.room.attach(back)
+        repeat(20) { now += 20; t.room.tick() }
+        if (store.last!!.state.active == 0) back.drain().last().let { m ->
+            assertNull(t.room.code(back, PlaceShelter(((m as StateMessage).view as PrivatePlayerState).legal.shelters.first())))
+        }
+        assertTrue(store.last!!.rev > rev)
+    }
+
+    @Test fun `X14 con otro celular jugando se puede ceder un asiento, pero no el último`() = runBlocking<Unit> {
+        val t = table(2)
+        assertNull(t.room.code(t.tv, SeatToBot(0)))
+        assertEquals("PHONE_REQUIRED", t.room.code(t.tv, SeatToBot(1)))
+    }
+
+    @Test fun `X14 al volver el primer celular el descarte tiene el plazo completo`() = runBlocking<Unit> {
+        val r = room(save { s -> s.copy(started = true, seats = List(4) { Seat(it, "P$it", false, "h$it") }, state = s.state.copy(
+            phase = Phase.DISCARD, turn = 3, pendingDiscards = mapOf(2 to 4),
+            players = s.state.players.map { if (it.id == 2) it.copy(hand = mapOf(Resource.REED to 8)) else it },
+            bank = s.state.bank + (Resource.REED to 11))) })
+        val tv = Client(null); r.attach(tv); r.cmd(tv, Resume)
+        now += 200_000; r.tick(); assertNull(store.last)
+        r.attach(Client(2)); assertEquals(90_000, tv.tvView().remainingMs)
+        now += 89_000; r.tick(); assertNull(store.last)
+        now += 1_000; r.tick(); assertTrue(store.last!!.state.pendingDiscards.isEmpty())
     }
 
     @Test fun `X13 terminar deja la partida sin ganador y nadie sigue jugando`() = runBlocking<Unit> {

@@ -39,6 +39,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
         var disconnectedAt = 0L
         val vacant get() = !info.isBot && info.tokenHash == null
         val byBot get() = info.isBot || takeover
+        val byPhone get() = client != null && !byBot
     }
 
     private val log = LoggerFactory.getLogger("Partida")
@@ -52,6 +53,8 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
     private var paused = save.started && save.state.phase != Phase.GAME_OVER // tras reiniciar vuelve en pausa
     private val seats = save.seats.map { SeatState(it, HeuristicBot(Profile.entries[it.id % Profile.entries.size])) }
     private val tvs = mutableSetOf<Client>()
+    /** X14: sin ningún celular jugando, los bots esperan. */
+    private val waiting get() = seats.none { it.byPhone }
     private var discardUntil: Long? = null
     private var offerSince = emptyMap<Int, Long>()
     private var nextBotAt = 0L
@@ -86,9 +89,11 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
         if (closed) return@withLock c.kick(4404, "GAME_NOT_ACTIVE")
         if (c.seat == null) tvs += c
         else seats[c.seat].let { s ->
+            val waited = waiting
             s.client?.kick(4409, "REPLACED")
             s.client = c
             s.takeover = false
+            if (waited && started && !paused) resume() // los plazos empiezan de nuevo
         }
         broadcast()
     }
@@ -107,6 +112,9 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
         closed = true
         (tvs + seats.mapNotNull { it.client }).forEach { it.kick(4404, "GAME_NOT_ACTIVE") }
     }
+
+    /** Hay una TV o un celular conectado ahora. */
+    suspend fun live() = lock.withLock { !closed && !over && (tvs.isNotEmpty() || seats.any { it.client != null }) }
 
     val over get() = state.phase == Phase.GAME_OVER
 
@@ -175,6 +183,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
                 val s = seats.getOrNull(a.seat) ?: return EngineResult.Rejected("BAD_ID")
                 if (started) return EngineResult.Rejected("ALREADY_STARTED")
                 if (!s.vacant) return EngineResult.Rejected("SEAT_TAKEN")
+                if (seats.all { it === s || it.info.isBot }) return PHONE_REQUIRED
                 val old = s.info
                 s.info = old.copy(name = BOT_NAMES[a.seat], isBot = true)
                 try { persist() } catch (e: Exception) { s.info = old; throw e }
@@ -182,6 +191,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
             StartGame -> {
                 if (started) return EngineResult.Rejected("ALREADY_STARTED")
                 if (seats.any { it.vacant }) return EngineResult.Rejected("SEATS_EMPTY")
+                if (waiting) return PHONE_REQUIRED
                 val named = state.copy(players = state.players.map { it.copy(name = seats[it.id].info.name) })
                 persist(named, true)
                 state = named; started = true; resume()
@@ -191,6 +201,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
             is SeatToBot -> {
                 val s = seats.getOrNull(a.seat) ?: return EngineResult.Rejected("BAD_ID")
                 if (s.vacant) return EngineResult.Rejected("SEAT_EMPTY")
+                if (seats.none { it !== s && it.byPhone }) return PHONE_REQUIRED
                 s.takeover = true
             }
         }
@@ -220,6 +231,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
         if (closed || !started || paused || state.phase == Phase.GAME_OVER) return@change
         val now = clock()
         if (tvs.isEmpty() && seats.all { it.client == null }) { paused = true; return@change }
+        if (waiting) return@change
         var changed = false
         for (s in seats) if (!s.byBot && s.client == null && now - s.disconnectedAt >= cfg.disconnectMs) {
             s.takeover = true; changed = true
@@ -251,7 +263,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
         val info = SessionInfo(
             connected = seats.filter { it.client != null }.map { it.info.id }.toSet(),
             bots = seats.filter { it.byBot }.map { it.info.id }.toSet(),
-            paused = paused, remainingMs = if (paused) null else discardUntil?.let { maxOf(0, it - clock()) },
+            paused = paused, remainingMs = if (paused || waiting) null else discardUntil?.let { maxOf(0, it - clock()) },
         )
         fun PublicTvState.withSession() = copy(
             rev = this@GameRoom.rev, phase = if (started) phase else Phase.LOBBY,
@@ -267,5 +279,8 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
         }
     }
 
-    private companion object { val BOT_NAMES = listOf("Brisa", "Marea", "Ancla", "Boya") }
+    private companion object {
+        val BOT_NAMES = listOf("Brisa", "Marea", "Ancla", "Boya")
+        val PHONE_REQUIRED = EngineResult.Rejected("PHONE_REQUIRED", "X14")
+    }
 }

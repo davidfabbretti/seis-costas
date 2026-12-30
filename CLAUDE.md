@@ -24,7 +24,7 @@ Para tener una única autoridad sobre el estado y simplificar reconexión, prueb
 4. **Persistencia:** Autoguardado atómico en JSON local en el servidor tras cada cambio de fase/turno, con opción de reanudar partida.
 5. **Salas:** Se juega de a una partida, pero todo el protocolo lleva `gameId`.
 6. **Desconexiones:** Vencido el plazo de reconexión, un bot ocupa el asiento hasta que el jugador vuelva.
-7. **TV como página web:** La pantalla de la TV es `web-client/tv.html`. No hay app nativa. Una app de Android TV es opcional y a futuro: solo si el navegador resulta insuficiente (lentitud, apagado de pantalla, publicación en tienda), y en ese caso sería un contenedor mínimo que abra la misma página.
+7. **TV como página web:** La pantalla de la TV es `web-client/tv.html`. No hay app nativa. Una app de Android TV es opcional y a futuro: solo si el navegador resulta insuficiente (lentitud, apagado de pantalla, publicación en tienda), y en ese caso sería un contenedor mínimo que abra la misma página, según `docs/android-tv.md`.
 
 ### Restricciones y objetivos clave
 1. **Plataforma objetivo:** Navegador de la TV en 16:9 horizontal, usable con flechas y OK o con puntero, y navegadores móviles en vertical. HTML, CSS y JavaScript sin framework, compilación ni CDN; funciona sin internet dentro de la LAN.

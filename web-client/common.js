@@ -25,9 +25,9 @@ const ERRORS = {
   NO_PIECES: 'No te quedan piezas de ese tipo.', BANK_EMPTY: 'El banco no tiene ese recurso.', OFFER_UNAVAILABLE: 'La oferta ya no está disponible.',
   OFFER_ALREADY_OPEN: 'Ya tenés una oferta abierta.', EMPTY_SIDE: 'La oferta tiene que incluir recursos de ambos lados.', SAME_RESOURCE: 'No puede ser el mismo recurso de ambos lados.',
   PAUSED: 'La partida está en pausa.', STORAGE_ERROR: 'El servidor no pudo guardar. Probá de nuevo.', SEAT_TAKEN_BY_BOT: 'Un bot tiene tu asiento.',
-  SEATS_EMPTY: 'Faltan ocupar asientos.', BAD_CODE: 'El código no es correcto.', TOO_MANY_ATTEMPTS: 'Demasiados intentos. Esperá un minuto.',
+  SEATS_EMPTY: 'Faltan ocupar asientos.', PHONE_REQUIRED: 'Tiene que haber al menos un celular jugando.', BAD_CODE: 'El código no es correcto.', TOO_MANY_ATTEMPTS: 'Demasiados intentos. Esperá un minuto.',
   NO_SEAT: 'La partida ya empezó o está completa.', BAD_NAME: 'Escribí un nombre de hasta 16 letras.', CANNOT_OPEN: 'No se pudo abrir la partida.',
-  CANNOT_END: 'No se pudo terminar la partida.', NOT_FOUND: 'Esa partida ya no está disponible.',
+  GAME_LIVE: 'Ya hay una partida abierta.', CANNOT_END: 'No se pudo terminar la partida.', NOT_FOUND: 'Esa partida ya no está disponible.',
 }
 export const errorText = c => ERRORS[c] ?? `No se pudo completar (${c}).`
 
@@ -48,6 +48,8 @@ export const s = (tag, props, ...kids) => fill(document.createElementNS('http://
 /** Reemplaza el contenido aceptando listas y valores vacíos, igual que h(). */
 export const mount = (e, ...kids) => { e.replaceChildren(); return fill(e, null, kids) }
 export const credit = () => h('p', { class: 'credit' }, 'Desarrollado por ', h('a', { href: 'https://www.hdsoluciones.com.ar', target: '_blank', rel: 'noopener' }, 'HD Soluciones'))
+/** X14: hay alguien jugando desde un celular, sin contar el asiento [except]. */
+export const hasPhone = (players, except) => players.some(p => p.id !== except && p.connected && !p.isBot)
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 let timer
@@ -72,15 +74,15 @@ export const storage = {
 }
 
 /** Conexión con reintentos. Un comando sin respuesta se reenvía con el mismo cmdId, que el servidor no repite. */
-export function connect({ gameId, role, token, onState, onStatus, onFatal }) {
+export function connect({ gameId, role, token, onState, onStatus, onFatal, onGone }) {
   // crypto.randomUUID no existe en http://, así que se arma a mano.
   const prefix = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, '0')).join('')
   const pending = new Map()
-  let ws, n = 0, wait = 400, rev = -1, retry, dead = false
+  let ws, n = 0, wait = 400, rev = -1, retry, dead = false, away = false
   const send = m => ws?.readyState === 1 && ws.send(JSON.stringify(m))
   const open = () => {
     clearTimeout(retry)
-    if (dead) return
+    if (dead || away) return
     const mine = ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
     mine.onopen = () => { rev = -1; send({ v: 1, type: 'hello', gameId, role, token }); pending.forEach(send) }
     mine.onmessage = e => {
@@ -93,15 +95,18 @@ export function connect({ gameId, role, token, onState, onStatus, onFatal }) {
       if (mine !== ws || dead) return
       onStatus(false)
       if (e.code === 4401 || e.code === 4409) { dead = true; onFatal(e.code); return }
+      if (e.code === 4404 && onGone) { dead = true; onGone(); return }
       retry = setTimeout(open, wait); wait = Math.min(wait * 1.7, 4000)
     }
   }
   const wake = () => { if (!document.hidden && !dead && ws.readyState > 1) { wait = 400; open() } }
-  document.addEventListener('visibilitychange', wake); addEventListener('online', wake)
+  // Al ir a otra página, el navegador puede guardar esta «dormida» con la conexión abierta: figuraría conectada sin estarlo.
+  const leave = () => { away = true; ws.close() }, back = () => { if (away) { away = false; wait = 400; open() } }
+  document.addEventListener('visibilitychange', wake); addEventListener('online', wake); addEventListener('pagehide', leave); addEventListener('pageshow', back)
   open()
   return {
     act(action) { const m = { v: 1, type: 'command', gameId, cmdId: `${prefix}-${n++}`, action }; pending.set(m.cmdId, m); send(m) },
-    close() { dead = true; ws.close(); document.removeEventListener('visibilitychange', wake); removeEventListener('online', wake) },
+    close() { dead = true; ws.close(); document.removeEventListener('visibilitychange', wake); removeEventListener('online', wake); removeEventListener('pagehide', leave); removeEventListener('pageshow', back) },
   }
 }
 

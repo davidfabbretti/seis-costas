@@ -31,7 +31,7 @@ async function page(url, width, height, mobile, first) {
   if (first) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: first })
   await cdp('Page.navigate', { url })
   const ev = async x => (await cdp('Runtime.evaluate', { expression: `(()=>{${x}})()`, returnByValue: true })).result?.value
-  const until = async (x, what, tries = 100) => { for (let i = 0; i < tries; i++) { if (await ev(`return !!(${x})`)) return; await sleep(80) } throw new Error('No apareció: ' + what) }
+  const until = async (x, what, tries = 100) => { for (let i = 0; i < tries; i++) { if (await ev(`return !!(${x})`)) return; await sleep(80) } throw new Error('No apareció: ' + what + ' · ' + await ev(`return document.querySelector('.status')?.textContent??location.href`)) }
   return {
     cdp, ev, until,
     click: text => ev(`const b=[...document.querySelectorAll('button')].filter(b=>!b.disabled&&b.textContent.startsWith(${JSON.stringify(text)})).pop();b?.click();return !!b`),
@@ -83,6 +83,26 @@ await tv.until(`document.querySelector('#end0')`, 'terminar en el menú'); await
 await tv.until(`document.activeElement.id==='keep'`, 'confirmación'); await tv.shot('tv-terminar-menu'); await tv.click('No, volver')
 await tv.until(`document.querySelector('#end0')`, 'volver sin terminar'); await tv.click('Terminar'); await tv.click('Sí, terminar')
 await tv.until(`document.querySelector('#new')&&!document.querySelector('#end0')`, 'menú sin la partida terminada')
+// Otra TV en el menú ve la partida nueva sin recargar y se une; si alguien abre otra, la anterior vuelve sola al menú.
+const tv2 = await page(base + '/tv#menu', 960, 540, false, `window.said=[];window.SeisCostasApp={postMessage:m=>said.push(m)}`); await tv2.until(`document.activeElement.id==='new'`, 'menú de la segunda TV')
+if (await tv2.ev(`return seisCostas.back()`) !== false) errors.push('En el menú, Atrás no deja cerrar la app')
+await tv.click('Partida nueva'); await tv.until(`document.querySelector('.url')`, 'sala compartida')
+await tv2.until(`document.activeElement.textContent.startsWith('Unirse')`, 'Unirse sin recargar'); await tv2.shot('tv-unirse')
+await tv2.ev(`document.querySelector('#end0').click()`); await sleep(100)
+if (!await tv2.ev(`return document.activeElement.id==='keep'&&seisCostas.back()&&!!document.querySelector('#end0')`)) errors.push('Atrás no cancela la pregunta')
+await tv2.click('Unirse'); await tv2.until(`document.querySelector('.url')`, 'unirse')
+if (await tv.ev(`return document.querySelector('.url').textContent`) !== await tv2.ev(`return document.querySelector('.url').textContent`)) errors.push('La segunda TV entró a otra partida')
+if (!await tv2.ev(`return seisCostas.back()`)) errors.push('Atrás no vuelve de la sala')
+await tv2.until(`document.querySelector('#new')`, 'menú con Atrás'); await tv2.click('Partida nueva')
+await tv2.until(`document.activeElement.id==='join'`, 'aviso de partida abierta'); await sleep(150); await tv2.shot('tv-ya-hay')
+if (!await tv2.ev(`return [...document.querySelectorAll('.join h1,.join p,.join button')].every(x=>{const r=x.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})`)) errors.push('El aviso de partida abierta no entra')
+if (!await tv.ev(`return !!document.querySelector('.url')`)) errors.push('Se cerró la partida sin confirmar')
+// Chrome anota el rechazo del servidor como error: se espera exactamente uno.
+const refused = errors.findIndex(e => /409 \(Conflict\) · \S+\/api\/games ·/.test(e)); if (refused < 0) errors.push('El servidor no rechazó la segunda partida'); else errors.splice(refused, 1)
+await tv2.click('Abrir otra igual'); await tv2.until(`document.querySelector('.url')`, 'otra sala')
+await tv.until(`document.activeElement.textContent.startsWith('Unirse')`, 'volver sola al menú')
+await tv2.ev(`return seisCostas.back()`); await tv2.until(`document.querySelector('#new')`, 'menú'); await tv2.cdp('Page.close')
+for (let i = 0; i < 2; i++) { await tv.until(`document.querySelector('#end0')`, 'sala sobrante'); await tv.click('Terminar'); await tv.click('Sí, terminar'); await tv.until(`document.querySelector('#new')`, 'menú') }
 await tv.click('Partida nueva')
 await tv.until(`document.querySelector('.url')`, 'lobby')
 const url = await tv.ev(`return document.querySelector('.url').textContent`)
@@ -187,11 +207,19 @@ for (const reduced of [false, true]) {
 await tv.click('Menú'); await tv.until(`document.querySelector('#new')`, 'menú final')
 if (await tv.ev(`return !!document.querySelector('#end0')`)) problems.push('El menú ofrece reanudar una partida ganada')
 await tv.click('Partida nueva'); await tv.until(`document.querySelector('.url')`, 'segunda sala')
+// X14: tres bots y ningún celular; el último lugar no se le puede dar a un bot ni se puede empezar.
+for (const i of [1, 2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
+await tv.until(`!document.querySelector('[id^=bot]')&&/para un celular/.test(document.body.textContent)&&document.querySelector('#start').disabled`, 'el último lugar para un celular'); await tv.shot('tv-falta-celular')
 await ph.cdp('Page.navigate', { url: base + new URL(await tv.ev(`return document.querySelector('.url').textContent`)).pathname }); await ph.until(`document.querySelector('#name')`, 'entrar a la segunda')
 await ph.ev(`document.querySelector('#name').value='Ana';document.querySelector('form').requestSubmit()`); await ph.until(`document.querySelector('.hand')`, 'mano de la segunda')
-for (const i of [1, 2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar la segunda'); await tv.click('Empezar')
-await tv.until(`document.querySelector('#pause')`, 'segunda partida'); await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, 'Terminar partida')
+await tv.until(`document.querySelector('#pause')`, 'segunda partida')
+if (!await tv.ev(`return seisCostas.back()&&!!document.querySelector('#pause')`)) problems.push('Atrás saca de una partida en curso')
+
+await ph.cdp('Page.navigate', { url: 'about:blank' })
+await tv.until(`document.querySelector('.status').textContent.startsWith('Esperando un celular')`, 'la espera sin celulares'); await tv.shot('tv-espera')
+const past = await ph.cdp('Page.getNavigationHistory'); await ph.cdp('Page.navigateToHistoryEntry', { entryId: past.entries[past.currentIndex - 1].id }); await tv.until(`!document.querySelector('.status').textContent.startsWith('Esperando un celular')`, 'seguir al volver el celular'); await ph.until(`document.querySelector('.hand')`, 'mano al volver')
+await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, 'Terminar partida')
 if (!await tv.ev(`return document.querySelector('#awake').paused`)) problems.push('En pausa la TV no puede descansar')
 await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-pausa')
 await tv.click('Terminar partida'); await tv.until(`document.activeElement.id==='keep'`, 'confirmar en la partida'); await sleep(150); await tv.shot('tv-terminar')

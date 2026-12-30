@@ -7,7 +7,7 @@ Cuatro familias de fareros se reparten un archipiélago cubierto por una bruma q
 ![Lámina de diseño: islotes, recursos y piezas](docs/diseno/lamina.png)
 
 ## Qué tiene
-- De una a cuatro personas; los lugares libres los ocupan bots.
+- De una a cuatro personas; los lugares libres los ocupan bots. Siempre juega al menos un celular.
 - Intercambios entre jugadores y con el banco, cartas de desarrollo y dos logros de 2 puntos.
 - Si a alguien se le corta la conexión, vuelve a su lugar. Si tarda más de un minuto, un bot juega por él hasta que regrese.
 - La partida se guarda sola y se puede reanudar después de apagar el servidor.

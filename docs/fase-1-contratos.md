@@ -69,8 +69,8 @@ interface GameStore {
 | Endpoint | Uso |
 |---|---|
 | `POST /api/tv/pair` | Código de emparejamiento → `tvToken` |
-| `GET /api/games` | La TV lista las partidas guardadas |
-| `POST /api/games` | La TV crea, o reanuda con `resume` → `gameId`, `joinUrl`, `qr` (filas de 0 y 1) |
+| `GET /api/games` | La TV lista las partidas guardadas. `live` marca la que está abierta en alguna pantalla; el menú consulta cada 3 s |
+| `POST /api/games` | La TV crea, o reanuda con `resume` → `gameId`, `joinUrl`, `qr` (filas de 0 y 1). Si otra partida está abierta en alguna pantalla responde 409 `GAME_LIVE`, salvo con `"replace":true` |
 | `POST /api/games/{gameId}/end` | La TV termina una partida sin ganador (X13), esté abierta o guardada. Repetirlo no cambia nada |
 | `POST /api/join` | `joinCode` y `name` → `gameId`, `playerId`, `playerToken` |
 | `GET /j/{joinCode}` | Página del celular (destino del QR) |
@@ -78,6 +78,7 @@ interface GameStore {
 | `GET /instrucciones` | Cómo se juega |
 | `GET /assets/{file}` | Archivos de los clientes, de una lista cerrada |
 | `GET /health` | Control de Docker |
+| `GET /api/info` | `{"app":"seis-costas","protocol":1}`, sin credenciales: identifica al servidor |
 | `/ws` | Canal bidireccional |
 
 - El QR se arma con `PUBLIC_URL`. El código para emparejar la TV se configura con `TV_PAIRING_CODE`.
@@ -153,7 +154,8 @@ Del servidor al cliente:
 - Un jugador conectado no tiene límite de turno; la TV puede ceder su asiento a un bot y el jugador lo recupera al reconectarse.
 - La pausa detiene los plazos; al reanudar empiezan de nuevo.
 - Sin TV ni celulares conectados, la partida se pausa sola.
-- En el lobby, un asiento libre tiene nombre vacío. `START_GAME` exige los cuatro ocupados.
+- X14: con la TV pero sin ningún celular jugando, nada avanza y `paused` sigue en `false`; los clientes lo deducen de `connected` e `isBot`. Al volver un celular sigue sola, con los plazos desde cero.
+- En el lobby, un asiento libre tiene nombre vacío. `START_GAME` exige los cuatro ocupados y un celular conectado. `ADD_BOT`, `START_GAME` y `SEAT_TO_BOT` responden `PHONE_REQUIRED` si dejarían la mesa sin ninguno (X14).
 
 ## 10. Configuración
 | Variable | Uso |

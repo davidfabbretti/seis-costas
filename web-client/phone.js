@@ -1,4 +1,4 @@
-import { credit, RES, KINDS, CARDS, COSTS, h, mount, plural, toast, api, storage, connect, logText, resText } from './common.js'
+import { credit, hasPhone, RES, KINDS, CARDS, COSTS, h, mount, plural, toast, api, storage, connect, logText, resText } from './common.js'
 import { createBoard, resIcon, badge, pieceIcon, costIcons, awardIcon, awards } from './board.js'
 import { play, replay } from './fx.js'
 import { rules } from './rules.js'
@@ -57,6 +57,7 @@ function status(opts) {
   if (p.phase === 'LOBBY') return 'Esperando que empiece la partida en la TV'
   if (p.phase === 'GAME_OVER') return p.winnerId == null ? 'La partida se terminó sin ganador' : p.winnerId === view.playerId ? '¡Ganaste la partida!' : `Ganó ${p.players[p.winnerId].name}`
   if (p.paused) return 'Partida en pausa'
+  if (!hasPhone(p.players)) return 'No queda nadie jugando: recargá la página para volver'
   if (p.players[view.playerId].isBot) return 'Un bot está jugando por vos'
   if (view.mustDiscard) return `Tenés que descartar ${plural(view.mustDiscard, 'recurso', 'recursos')}`
   if (p.phase === 'DISCARD') return 'Esperando los descartes'

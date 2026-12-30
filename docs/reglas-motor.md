@@ -78,6 +78,7 @@ El PDF remite a un manual aparte que no está en `docs/`. Estas reglas fueron **
 - **X11** La carta de 2 carreteras gratis se puede jugar si es posible colocar al menos una; la que no se pueda colocar se pierde.
 - **X12** (confirmada el 2026-12-29, reemplaza parte de V2) El mayor ejército es fijo: lo gana el primero en jugar 3 caballeros y lo conserva hasta el final, aunque otro juegue más.
 - **X13** (confirmada el 2026-12-29) La TV puede terminar una partida antes de que alguien gane: queda sin ganador y no se puede reanudar.
+- **X14** (pedida el 2026-12-29) No se juega solo entre bots: tiene que haber al menos un celular conectado y jugando. Sin él, la partida no empieza, y si ya empezó, los bots esperan hasta que vuelva alguno. No se puede ceder a un bot el último asiento jugado desde un celular.
 
 ## Fuera de alcance
 Ampliación de 5-6 jugadores, miniexpansiones y escenarios (págs. 7-12).

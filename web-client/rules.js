@@ -17,7 +17,7 @@ const SECTIONS = [
   ['El objetivo', () => [p('Sos una de las cuatro familias de fareros de un archipiélago cubierto por la bruma. ', b('Gana quien llega a 10 puntos en su propio turno.'))]],
   ['Para empezar', () => [list(
     'En la TV, elegí “Partida nueva”. Cada persona escanea el código con su celular y escribe su nombre.',
-    'Los lugares libres se completan con bots desde la TV.',
+    'Los lugares libres se completan con bots desde la TV. Tiene que jugar al menos una persona con su celular.',
     'La TV muestra el tablero para todos. Tu celular es tu mando y tu mano secreta.')]],
   ['Los recursos', () => [h('div', { class: 'rres' }, KINDS.map(k => h('span', { class: 'chip', vars: { '--c': RES[k].c } }, resIcon(k), RES[k].name))),
     p('Cada islote da un recurso y tiene un número. Cuando los dados suman ese número, cobran ', b('todos'), ' los que tengan algo en sus esquinas: ', b('1 recurso por refugio y 2 por faro.'), ' El Bajío no da nada.'),
@@ -42,6 +42,7 @@ const SECTIONS = [
   ['Pausas y cortes', () => [list(
     'Desde la TV se puede pausar. La partida se guarda sola y se retoma con “Reanudar”.',
     'Si se corta tu conexión, al minuto un bot juega por vos. Cuando volvés, recuperás tu lugar.',
+    'Si no queda ningún celular conectado, los bots esperan y la partida sigue cuando alguien vuelve.',
     'Para dejarla sin terminar: pausá en la TV y elegí “Terminar partida”. Queda sin ganador y no se puede reanudar.')]],
 ]
 export const rules = () => h('div', { class: 'rules' }, SECTIONS.map(([title, body]) => h('section', {}, h('h3', {}, title), body())))

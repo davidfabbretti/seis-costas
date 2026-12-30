@@ -21,5 +21,8 @@ async function apply() {
   } else { video?.pause(); lock?.release(); lock = null }
 }
 /** Mantiene la pantalla encendida, o deja que la TV descanse. */
-export function awake(value) { if (value !== on || value && video?.paused) { on = value; apply() } }
+export function awake(value) {
+  if (value !== on) window.SeisCostasApp?.postMessage(JSON.stringify({ type: 'awake', on: value })) // app de Android TV
+  if (value !== on || value && video?.paused) { on = value; apply() }
+}
 document.addEventListener('visibilitychange', apply)
