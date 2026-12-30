@@ -1,7 +1,7 @@
 export const RES = {
   REED: { name: 'Junco', c: '#7FA650', d: '#5B7F36' }, CORAL: { name: 'Coral', c: '#E0705A', d: '#B34E3D' },
   SALT: { name: 'Sal', c: '#E9E4D4', d: '#B9B29B' }, KELP: { name: 'Alga', c: '#2FA38A', d: '#1D7565' },
-  SLATE: { name: 'Pizarra', c: '#8C94B8', d: '#626A90' },
+  SLATE: { name: 'Piedra', c: '#8C94B8', d: '#626A90' },
 }
 export const KINDS = Object.keys(RES)
 export const COLORS = ['#FFB62E', '#F0419B', '#35D6E6', '#FFF6E0']

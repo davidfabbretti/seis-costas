@@ -3,7 +3,7 @@ import math, random
 random.seed(6)
 R=100; CX,CY=600,560
 RES={'junco':('#7FA650','#5B7F36'),'coral':('#E0705A','#B34E3D'),'sal':('#E9E4D4','#B9B29B'),
-     'alga':('#2FA38A','#1D7565'),'pizarra':('#8C94B8','#626A90'),'bajío':('#C9A66B','#9C7C47')}
+     'alga':('#2FA38A','#1D7565'),'piedra':('#8C94B8','#626A90'),'bajío':('#C9A66B','#9C7C47')}
 PL={'Ámbar':'#FFB62E','Magenta':'#F0419B','Turquesa':'#35D6E6','Hueso':'#FFF6E0'}
 o=[]
 def a(s): o.append(s)
@@ -28,7 +28,7 @@ def sym(n,x,y,s=1,c='#12303D'):
         'coral':'<path d="M0,18V-2M0,8L-13,-4V-14M0,0L12,-9V-18M-13,-4L-20,-8M0,-2V-18"/>',
         'sal':'<path d="M-16,12L-6,-6L4,12ZM0,4L8,-14L19,12H4"/>',
         'alga':'<path d="M-9,18Q-19,8 -9,0T-9,-18M7,18Q-3,8 7,0T7,-18"/><circle cx="-1" cy="2" r="3"/><circle cx="16" cy="-6" r="3"/>',
-        'pizarra':'<path d="M-18,10L-8,2H18L8,10ZM-14,-1L-4,-9H16M-8,-11L0,-17H13"/>',
+        'piedra':'<path d="M-18,10L-8,2H18L8,10ZM-14,-1L-4,-9H16M-8,-11L0,-17H13"/>',
         'bajío':'<path d="M-18,-6q9,-8 18,0t18,0M-18,7q9,-8 18,0t18,0"/>'}[n]
     a(g+'</g>')
 def buoy(x,y,n,r=25):
@@ -65,7 +65,7 @@ for i in range(9): a(f'<path d="{blob(CX,CY,5.6+i*.55,1.3)}" fill="none" stroke=
 H=[(q,r) for q in range(-2,3) for r in range(-2,3) if abs(q+r)<=2]
 def near(p,q): return (p[0]-q[0],p[1]-q[1]) in [(1,0),(-1,0),(0,1),(0,-1),(1,-1),(-1,1)]
 while True:
-    t=['junco']*4+['sal']*4+['alga']*4+['coral']*3+['pizarra']*3+['bajío']; random.shuffle(t)
+    t=['junco']*4+['sal']*4+['alga']*4+['coral']*3+['piedra']*3+['bajío']; random.shuffle(t)
     n=[2,12]+[v for v in(3,4,5,6,8,9,10,11) for _ in(0,1)]; random.shuffle(n)
     it=iter(n); N={h:(None if k=='bajío' else next(it)) for h,k in zip(H,t)}
     red=[h for h in H if N[h] in(6,8)]
@@ -86,7 +86,7 @@ for h in H:
 coast=[v[0] for v in cnt.values() if len(v)==1]
 mid=lambda e:((e[0][0]+e[1][0])/2,(e[0][1]+e[1][1])/2)
 coast.sort(key=lambda e:(math.degrees(math.atan2(mid(e)[0]-CX,-(mid(e)[1]-CY)))+.01)%360)
-P=['junco','3','coral','3','sal','3','alga','3','pizarra']
+P=['junco','3','coral','3','sal','3','alga','3','piedra']
 for i,k in zip([0,4,7,10,13,17,20,23,27],P):
     e=coast[i]; m=mid(e); L=math.hypot(m[0]-CX,m[1]-CY); x,y=m[0]+(m[0]-CX)/L*42,m[1]+(m[1]-CY)/L*42
     for v in e: a(f'<path d="M{v[0]:.1f},{v[1]:.1f}L{x:.1f},{y:.1f}" stroke="#F3D9A0" stroke-width="4" stroke-dasharray="2 7" stroke-linecap="round"/>')
@@ -102,7 +102,7 @@ refugio(*C(-1,1,3),2); faro(*C(-1,1,5),2); refugio(*C(0,1,1),3); refugio(*C(0,1,
 X=1240
 txt(X,125,'Seis Costas',72,800,'#FFF6E0'); txt(X,166,'Cuatro familias de fareros, un archipiélago y la bruma',24)
 txt(X,240,'Recursos',28,700,'#FFB62E')
-for i,k in enumerate(['junco','coral','sal','alga','pizarra']):
+for i,k in enumerate(['junco','coral','sal','alga','piedra']):
     x=X+50+i*122; a(f'<rect x="{x-46}" y="262" width="92" height="118" rx="16" fill="{RES[k][0]}"/>'); sym(k,x,312,1.3); txt(x,366,k.capitalize(),20,700,'#12303D','middle')
 txt(X,452,'Piezas',28,700,'#FFB62E')
 pasarela((X-10,515),(X+130,515),0); refugio(X+215,518,0,1.6); faro(X+375,528,0,1.45); bruma(X+545,515,.75)

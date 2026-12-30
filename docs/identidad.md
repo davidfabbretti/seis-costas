@@ -9,7 +9,7 @@ Juego original. Cuatro familias de fareros habitan un archipiélago cubierto por
 | Arcilla | Coral | `CORAL` |
 | Lana | Sal | `SALT` |
 | Cereal | Alga | `KELP` |
-| Mineral | Pizarra | `SLATE` |
+| Mineral | Piedra | `SLATE` |
 | Desierto | Bajío | `SHOAL` |
 | Carretera | Pasarela | `WALKWAY` |
 | Poblado | Refugio | `SHELTER` |
