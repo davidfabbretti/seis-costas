@@ -1,8 +1,8 @@
-import { h, mount } from './common.js'
+import { h, mount, credit } from './common.js'
 import { rules } from './rules.js'
 
 const back = h('a', { class: 'button', href: '/', onclick: e => { if (history.length > 1) { e.preventDefault(); history.back() } } }, 'Volver')
-mount(document.getElementById('app'), h('header', {}, h('h1', {}, 'Cómo se juega'), back), rules())
+mount(document.getElementById('app'), h('header', {}, h('h1', {}, 'Cómo se juega'), back), rules(), credit())
 back.focus({ preventScroll: true })
 // Con el control de la TV, cada flecha avanza media pantalla.
 addEventListener('keydown', e => {

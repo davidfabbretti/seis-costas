@@ -1,4 +1,4 @@
-import { COSTS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
+import { credit, COSTS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
 import { createBoard, badge, pieceIcon, costIcons, awards } from './board.js'
 import { play, replay } from './fx.js'
 import { welcome, leave } from './intro.js'
@@ -20,7 +20,7 @@ function pair(error) {
       e.preventDefault()
       try { token = (await api('/api/tv/pair', { code: code.value })).tvToken; storage.set(KEY, token); home() } catch (x) { pair(x.message) }
     },
-  }, h('header', {}, h('h1', {}, 'Seis Costas')), h('div', { class: 'ask' }, h('label', { for: 'code' }, 'Código de emparejamiento del servidor'), code, h('button', { class: 'main' }, 'Emparejar'), h('p', { class: 'error', role: 'alert' }, error ?? ''))))
+  }, h('header', {}, h('h1', {}, 'Seis Costas')), h('div', { class: 'ask' }, h('label', { for: 'code' }, 'Código de emparejamiento del servidor'), code, h('button', { class: 'main' }, 'Emparejar'), h('p', { class: 'error', role: 'alert' }, error ?? '')), credit()))
   code.focus()
 }
 async function home() {
@@ -32,7 +32,7 @@ async function home() {
   }
   const go = body => async () => { try { game = await api('/api/games', body, token); start() } catch (x) { toast(x.message); if (x.status === 404) home() } }
   const open = games.filter(g => !g.finished).slice(0, 3), who = g => g.names.filter(Boolean).join(', ') || 'sala vacía'
-  const page = (...kids) => { mount(app, h('div', { class: 'join' }, h('header', {}, h('h1', {}, 'Seis Costas'), h('p', {}, 'Cuatro familias de fareros, un archipiélago y la bruma')), h('div', { class: 'choices' }, kids))); focus() }
+  const page = (...kids) => { mount(app, h('div', { class: 'join' }, h('header', {}, h('h1', {}, 'Seis Costas'), h('p', {}, 'Cuatro familias de fareros, un archipiélago y la bruma')), h('div', { class: 'choices' }, kids), credit())); focus() }
   const ask = g => page(h('p', { role: 'alert' }, `¿Terminar ${g.names.some(Boolean) ? 'la partida de ' + who(g) : 'la sala vacía'}? Queda sin ganador y no se puede reanudar.`), h('div', { class: 'saved' },
     btn('No, volver', list, 'main', 'keep'), btn('Sí, terminar', () => end(g.gameId, home), '', 'end')))
   const list = () => page(open.map((g, i) => h('div', { class: 'saved' }, btn(`Reanudar: ${who(g)}`, go({ resume: g.gameId }), i ? '' : 'main'), btn('Terminar', () => ask(g), '', 'end' + i))),

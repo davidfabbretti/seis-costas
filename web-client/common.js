@@ -47,6 +47,7 @@ export const s = (tag, props, ...kids) => fill(document.createElementNS('http://
 
 /** Reemplaza el contenido aceptando listas y valores vacíos, igual que h(). */
 export const mount = (e, ...kids) => { e.replaceChildren(); return fill(e, null, kids) }
+export const credit = () => h('p', { class: 'credit' }, 'Desarrollado por ', h('a', { href: 'https://www.hdsoluciones.com.ar', target: '_blank', rel: 'noopener' }, 'HD Soluciones'))
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`
 
 let timer

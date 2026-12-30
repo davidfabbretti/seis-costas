@@ -42,7 +42,9 @@ const tv = await page(base + '/tv', 1920, 1080, false)
 await tv.until(`document.querySelector('#code')`, 'emparejar')
 // Bienvenida: el video corre, después aparece el menú con foco; una tecla lo saltea sin apretar nada.
 const hidden = `(getComputedStyle(document.querySelector('.join')).visibility==='hidden')`
-await tv.until(`document.querySelector('#scene video')?.currentTime>.5&&${hidden}`, 'video de bienvenida'); await tv.shot('tv-intro')
+await sleep(Math.max(0, 1700 - await tv.ev(`return document.querySelector('#hd')?.getAnimations()[0]?.currentTime??1e9`))); await tv.shot('tv-logo')
+if (!await tv.ev(`const v=document.querySelector('#scene video');return !!document.querySelector('#hd')&&${hidden}&&v&&!v.currentTime`)) errors.push('La presentación de HD Soluciones no aparece o el video arrancó antes')
+await tv.until(`document.querySelector('#scene video')?.currentTime>.8&&${hidden}&&!document.querySelector('#hd')`, 'video de bienvenida'); await tv.shot('tv-intro')
 await tv.until(`!${hidden}&&document.activeElement.id==='code'`, 'código después del video'); await sleep(1100); await tv.shot('tv-codigo')
 await tv.until(`document.querySelector('#scene video')?.currentTime>13`, 'faros encendidos', 200); await tv.shot('tv-faros')
 await tv.until(`!document.querySelector('#scene video')`, 'fin del video'); await tv.shot('tv-fondo')
@@ -54,6 +56,7 @@ await sleep(1200)
 if (!await tv.ev(`return document.activeElement.id==='new'&&!${hidden}`)) errors.push('La tecla no salteó el video o apretó un botón')
 for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-menu-' + w)
+  if (!await tv.ev(`const c=document.querySelector('.credit a').getBoundingClientRect();return document.querySelector('.credit a').href==='https://www.hdsoluciones.com.ar/'&&[...document.querySelectorAll('.join button')].every(b=>{const r=b.getBoundingClientRect();return r.right<=c.left||r.bottom<=c.top||r.left>=c.right})`)) errors.push('El crédito falta o se encima con un botón en ' + w)
   if (!await tv.ev(`return [...document.querySelectorAll('.join h1,.join p,.join button')].every(x=>{const r=x.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})`)) errors.push('El menú de la TV no entra en ' + w)
 }
 if (await tv.ev(`return !!document.querySelector('#awake')`)) errors.push('El menú impide que la TV descanse')

@@ -1,4 +1,4 @@
-import { RES, KINDS, CARDS, COSTS, h, mount, plural, toast, api, storage, connect, logText, resText } from './common.js'
+import { credit, RES, KINDS, CARDS, COSTS, h, mount, plural, toast, api, storage, connect, logText, resText } from './common.js'
 import { createBoard, resIcon, badge, pieceIcon, costIcons, awardIcon, awards } from './board.js'
 import { play, replay } from './fx.js'
 import { rules } from './rules.js'
@@ -23,7 +23,7 @@ function joinScreen(error) {
     },
   }, h('h1', {}, 'Seis Costas'), h('p', {}, 'Tu celular es tu mano privada y tu mando.'),
     !urlCode && [h('label', { for: 'code' }, 'Código de la partida'), code],
-    h('label', { for: 'name' }, 'Tu nombre'), name, msg, h('button', { class: 'main' }, 'Entrar'), h('a', { class: 'button', href: '/instrucciones' }, 'Cómo se juega')))
+    h('label', { for: 'name' }, 'Tu nombre'), name, msg, h('button', { class: 'main' }, 'Entrar'), h('a', { class: 'button', href: '/instrucciones' }, 'Cómo se juega'), credit()))
 }
 function start() {
   link?.close(); view = last = null

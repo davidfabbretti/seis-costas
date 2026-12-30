@@ -89,3 +89,15 @@ a.button { display: grid; place-items: center; min-height: 48px; padding: .5rem 
 .help { font-size: clamp(16px, 1.25vw, 26px); } .help main { max-width: 88em; margin: 0 auto; padding: 1.2em max(1.2em, 3vw) 3em; } .help header { position: sticky; top: 0; z-index: 2; background: var(--sea); display: flex; justify-content: space-between; align-items: center; gap: 1em; padding: .7em 0; margin-bottom: .8em; } .help h1 { font-size: clamp(1.6em, 6.5vw, 2.2em); } .help .rules { columns: 24em; column-gap: 3em; }
 .phone nav { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; gap: .4rem; } .phone nav button { min-width: 0; padding-inline: .2rem; }
 #awake { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: .01; pointer-events: none; }
+.credit { text-align: center; color: var(--soft); font-size: .85em; margin-top: 1em; } .credit a { color: inherit; font-weight: 700; display: inline-block; padding: .5em .2em; } .credit a:hover, .credit a:focus-visible { color: var(--amber); }
+.tv .join .credit { position: absolute; right: 2vw; bottom: 3vh; margin: 0; font-size: .95em; text-shadow: 0 0 .5em #071A25; } .tv .choices, .tv .ask { max-width: 74%; }
+
+/* Presentación de HD Soluciones: se va sola aunque falle el JavaScript. intro.js usa el tiempo de hd-out. */
+#hd { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; background: radial-gradient(circle at 50% 42%, #123A4A, #071A25 60%); animation: hd-out .7s 2.6s both; }
+#hd svg { width: 26vh; height: 26vh; filter: drop-shadow(0 0 4vh #FFB62E4D); animation: hd-in .7s cubic-bezier(.2, 1.4, .4, 1) both; }
+#hd p { color: #FFF6E0; font-size: 5.6vh; font-weight: 750; letter-spacing: .01em; animation: hd-up .6s .95s both; } #hd i { width: 26vh; height: .6vh; border-radius: 1vh; background: linear-gradient(90deg, #FFB62E, #FFE2A0); transform-origin: left; animation: hd-x 2.1s .4s cubic-bezier(.4, 0, .2, 1) both; }
+#hd .bar, #hd .cross, #hd .d { transform-box: fill-box; } #hd .bar { transform-origin: bottom; animation: hd-y .4s .35s both; } #hd .b2 { transform-origin: top; animation-delay: .5s; } #hd .cross { transform-origin: left; animation: hd-x .25s .75s both; } #hd .d { transform-origin: left; animation: hd-x .45s .75s both; }
+#hd .shine { opacity: .75; animation: hd-shine .9s 1.45s both; }
+@keyframes hd-out { to { opacity: 0; visibility: hidden; } } @keyframes hd-in { from { opacity: 0; transform: scale(.55); } } @keyframes hd-up { from { opacity: 0; transform: translateY(.6em); } }
+@keyframes hd-x { from { transform: scaleX(0); } } @keyframes hd-y { from { transform: scaleY(0); } } @keyframes hd-shine { to { transform: translateX(200px); } }
+@media (prefers-reduced-motion: reduce) { #hd svg, #hd p, #hd i, #hd svg * { animation: none; } #hd .shine { display: none; } }

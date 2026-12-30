@@ -66,4 +66,4 @@ Seis Costas es un juego original del género de colonización y comercio. El nom
 
 El código, incluidos los dibujos que genera, se publica bajo la [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). Quien lo modifique y lo distribuya u ofrezca por internet tiene que publicar sus cambios con la misma licencia.
 
-El nombre «Seis Costas» y los materiales de identidad (`docs/identidad.md`, `docs/diseno/`, `web-client/bienvenida.mp4`, `web-client/regreso.mp4`, `web-client/faros.jpg` y `web-client/bruma.png`) no están incluidos: todos los derechos reservados. Una versión modificada tiene que usar otro nombre.
+El nombre «Seis Costas» y los materiales de identidad (`docs/identidad.md`, `docs/diseno/`, `web-client/bienvenida.mp4`, `web-client/regreso.mp4`, el logo de HD Soluciones en `web-client/tv.html`, `web-client/faros.jpg` y `web-client/bruma.png`) no están incluidos: todos los derechos reservados. Una versión modificada tiene que usar otro nombre.
