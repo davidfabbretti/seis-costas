@@ -12,6 +12,11 @@ const POLL = 3000
 const quit = () => { clearTimeout(poll); undo = null; return ++visit }
 const board = createBoard('Tablero de la partida')
 const btn = (label, f, cls = '', id) => h('button', { class: cls, onclick: f, id }, label)
+const ICONS = {
+  play: 'M7 4.5v15l12-7.5z', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18',
+  podium: 'M9 20V6h6v14M9 11H3v9h18v-6h-6', help: 'M12 6.5C10 5 7 4.500 3 5v13.500c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500V20',
+}
+const icon = k => s('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: ICONS[k] }))
 const focus = () => app.querySelector('button.main, input, button')?.focus()
 
 document.body.addEventListener('intro-end', focus)
@@ -67,9 +72,11 @@ async function home() {
     const kept = document.activeElement?.id, open = games.filter(g => !g.finished).sort((a, b) => b.live - a.live).slice(0, 3)
     const fresh = open.some(g => g.live && !joined.has(g.gameId)) // recién apareció: el foco va ahí y no queda en «Partida nueva»
     joined = new Set(open.filter(g => g.live).map(g => g.gameId)); undo = null
-    page(open.map((g, i) => h('div', { class: 'saved' }, btn(`${g.live ? 'Unirse' : 'Reanudar'}: ${who(g)}`, go({ resume: g.gameId }), i ? '' : 'main', g.gameId), btn('Terminar', () => ask(g), '', 'end' + i))),
-      h('div', { class: 'saved' }, btn('Partida nueva', go({}), open.length ? '' : 'main', 'new'), btn('Ranking', ranking, '', 'ranking'),
-        btn('Cómo se juega', () => { history.replaceState(null, '', '#menu'); location.href = '/instrucciones' }, '', 'help')))
+    page(h('div', { class: 'menu' }, open.map((g, i) => h('div', { class: 'resume' },
+      btn([icon('play'), h('span', {}, g.live ? 'Unirse' : 'Reanudar', h('span', { class: 'sr' }, ': '), h('small', {}, who(g)))], go({ resume: g.gameId }), i ? '' : 'main', g.gameId),
+      btn([icon('close'), h('span', { class: 'sr' }, `Terminar: ${who(g)}`)], () => ask(g), '', 'end' + i))),
+      btn([icon('plus'), 'Partida nueva'], go({}), open.length ? '' : 'main', 'new'), btn([icon('podium'), 'Ranking'], ranking, '', 'ranking'),
+        btn([icon('help'), 'Cómo se juega'], () => { history.replaceState(null, '', '#menu'); location.href = '/instrucciones' }, '', 'help')))
     const same = !fresh && kept && document.getElementById(kept)
     same ? same.focus() : focus()
   }
@@ -156,8 +163,10 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') return void back()
   const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key], from = document.activeElement
   if (!d || from?.tagName === 'INPUT' && d[0]) return
-  const c = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] }, a = c(from ?? app)
-  const best = [...app.querySelectorAll('button:not([disabled]), input')].filter(x => x !== from).map(x => { const b = c(x), dx = b[0] - a[0], dy = b[1] - a[1], f = dx * d[0] + dy * d[1]; return [f, f + 2 * Math.abs(dx * d[1] + dy * d[0]), x] }).filter(x => x[0] > 4).sort((x, y) => x[1] - y[1])[0]
+  const c = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r] }, a = c(from ?? app)
+  // Primero lo que está justo enfrente, aunque no esté centrado; entre varios a igual distancia, el primero.
+  const facing = (p, q) => d[0] ? p.top < q.bottom && q.top < p.bottom : p.left < q.right && q.left < p.right
+  const best = [...app.querySelectorAll('button:not([disabled]), input')].filter(x => x !== from).map(x => { const b = c(x), dx = b[0] - a[0], dy = b[1] - a[1], f = dx * d[0] + dy * d[1]; return [f, facing(a[2], b[2]) ? f : 1e5 + f + 2 * Math.abs(dx * d[1] + dy * d[0]), x] }).filter(x => x[0] > 4).sort((x, y) => x[1] - y[1])[0]
   if (best) { best[2].focus(); e.preventDefault() }
 })
 token ? home() : pair()

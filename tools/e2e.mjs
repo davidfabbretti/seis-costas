@@ -86,7 +86,12 @@ const at = () => tv.ev(`return document.querySelector('#scene video:not(.gone)')
 if (t0 !== null && t1 !== null && !(t1 > t0)) errors.push('El video quedó congelado al volver de las instrucciones')
 // Terminar una partida guardada desde el menú: pide confirmación, con el foco en la opción segura.
 await tv.click('Partida nueva'); await tv.until(`document.querySelector('.url')`, 'sala'); await tv.click('Volver')
-await tv.until(`document.querySelector('#end0')`, 'terminar en el menú'); await tv.shot('tv-menu-guardada'); await tv.click('Terminar')
+await tv.until(`document.querySelector('#end0')`, 'terminar en el menú')
+for (const [key, id] of [['ArrowDown', 'new'], ['ArrowRight', 'ranking'], ['ArrowRight', 'help'], ['ArrowUp', 'g'], ['ArrowRight', 'end0'], ['ArrowLeft', 'g']]) {
+  await tv.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key })
+  if (!await tv.ev(`return document.activeElement.id.startsWith('${id}')`)) errors.push(`En el menú, ${key} no lleva a ${id}`)
+}
+ await tv.shot('tv-menu-guardada'); await tv.click('Terminar')
 await tv.until(`document.activeElement.id==='keep'`, 'confirmación'); await tv.shot('tv-terminar-menu'); await tv.click('No, volver')
 await tv.until(`document.querySelector('#end0')`, 'volver sin terminar'); await tv.click('Terminar'); await tv.click('Sí, terminar')
 await tv.until(`document.querySelector('#new')&&!document.querySelector('#end0')`, 'menú sin la partida terminada')
