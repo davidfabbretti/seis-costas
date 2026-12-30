@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app">Seis Costas</string>
+    <color name="mar">#071A25</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/mar</item>
+        <item name="android:colorAccent">#FFB62E</item>
+    </style>
+</resources>

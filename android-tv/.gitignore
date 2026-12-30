@@ -1,0 +1,5 @@
+local.properties
+# Firma de la app: sin estos dos archivos no se puede actualizar una app ya instalada. Guardar una copia aparte.
+firma.jks
+firma.properties
+*.apk

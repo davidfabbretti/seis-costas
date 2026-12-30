@@ -45,9 +45,10 @@ Un servidor central tiene la única copia de la partida y valida cada jugada. La
 | `server-app` | Servidor Ktor |
 | `web-client` | Páginas de la TV y del celular, en JavaScript sin framework |
 | `tools` | Pruebas de punta a punta |
+| `android-tv` | App opcional para Android TV: abre la página de la TV |
 | `deploy` | Nginx para el despliegue en internet |
 
-Documentación: [reglas](docs/reglas-motor.md) · [contratos y protocolo](docs/fase-1-contratos.md) · [identidad](docs/identidad.md) · [despliegue](docs/despliegue.md)
+Documentación: [reglas](docs/reglas-motor.md) · [contratos y protocolo](docs/fase-1-contratos.md) · [identidad](docs/identidad.md) · [despliegue](docs/despliegue.md) · [app de Android TV](docs/android-tv.md)
 
 ## Desarrollo
 Con JDK 21:
