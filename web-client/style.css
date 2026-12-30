@@ -112,4 +112,4 @@ a.button { display: grid; place-items: center; min-height: 48px; padding: .5rem 
 .menu button:focus { transform: scale(1.03); z-index: 1; } .menu .resume button:first-child:focus { transform: scale(1.01, 1.03); } .ico { width: 1.5em; height: 1.5em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 @media (prefers-reduced-motion: reduce) { .menu button { transition: none; } }
 .tv .player .robot { margin-left: auto; display: grid; place-items: center; width: 2.6em; height: 2.6em; min-height: 0; padding: 0; border: 2px solid transparent; border-radius: 12px; flex: none; } .tv .player button.robot { border-color: var(--line); color: var(--soft); }
-.player .robot.on { background: var(--soft); color: var(--ink); } .player .robot + strong { margin-left: 0; min-width: 1.3em; }
+.tv .player .robot.on { background: var(--soft); color: var(--ink); } .player .robot + strong { margin-left: 0; min-width: 1.3em; }

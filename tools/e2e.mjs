@@ -129,6 +129,7 @@ await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar con 
 await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, 'pausa con robots')
 if (!await tv.ev(`return document.querySelectorAll('button.robot').length===2&&document.querySelectorAll('span.robot.on').length===2&&!document.querySelector('#seats')`)) errors.push('Los robots no coinciden con los asientos')
 await tv.ev(`const b=document.querySelector('#robot0');b.focus();b.click()`); await tv.until(`document.querySelector('#robot0.on[aria-pressed=true]')&&document.activeElement.id==='robot0'&&document.querySelector('#robot1').disabled`, 'robot encendido')
+if (!await tv.ev(`return [...document.querySelectorAll('.robot')].every(x=>getComputedStyle(x.querySelector('path')).stroke!==getComputedStyle(x.classList.contains('on')?x:x.closest('.player')).backgroundColor)`)) errors.push('El dibujo del robot no se distingue del fondo')
 await guest.until(`/Un bot está jugando por vos|pausa/.test(document.querySelector('.status').textContent)`, 'aviso en el celular')
 for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-robots-' + w)
