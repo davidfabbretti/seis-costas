@@ -1,5 +1,7 @@
 package ar.seiscostas.server
 
+import ar.seiscostas.persistence.*
+import ar.seiscostas.profiles.SqliteProfileStore
 import ar.seiscostas.protocol.*
 import io.ktor.client.*
 import io.ktor.client.plugins.websocket.*
@@ -249,6 +251,20 @@ class ServerTest {
             val g = c.newGame(c.pair())
             assertEquals("PROFILES_UNAVAILABLE", c.enter(g, "David").error().code)
             assertEquals(HttpStatusCode.OK, c.json("/api/join", """{"joinCode":"${g.joinCode}","name":"David","guest":true}""").status)
+        }
+    }
+
+    @Test fun `el ranking se ve solo desde la TV`() {
+        SqliteProfileStore(dir).run {
+            val ids = listOf("Ana", "Beto").map { findOrCreate(it).id }
+            record(MatchResult("m1", "", ids.mapIndexed { i, p -> SeatResult(i, SeatKind.PROFILE, p, 10 - i, i == 0, 5, 0) }))
+        }
+        server { c ->
+            assertEquals(HttpStatusCode.Unauthorized, c.get("/api/ranking").status)
+            val tv = c.pair()
+            assertEquals(listOf(RankRow(1, "Ana", 1, 1, 10.0), RankRow(2, "Beto", 0, 1, 9.0)), c.get("/api/ranking") { bearerAuth(tv) }.read())
+            dir.resolve("perfiles.db").writeText("rota".repeat(500))
+            assertEquals("PROFILES_UNAVAILABLE", c.get("/api/ranking") { bearerAuth(tv) }.error().code)
         }
     }
 }

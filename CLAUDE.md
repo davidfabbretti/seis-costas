@@ -25,7 +25,7 @@ Para tener una única autoridad sobre el estado y simplificar reconexión, prueb
 5. **Salas:** Se juega de a una partida, pero todo el protocolo lleva `gameId`.
 6. **Desconexiones:** Vencido el plazo de reconexión, un bot ocupa el asiento hasta que el jugador vuelva.
 7. **TV como página web:** La pantalla de la TV es `web-client/tv.html`. La app de Android TV (`android-tv/`, pedida por el usuario el 2026-12-30) es opcional: un contenedor mínimo que abre la misma página, sin reglas ni pantallas del juego, según `docs/android-tv.md`.
-8. **Perfiles por nombre** (2026-12-30): el nombre es el perfil, sin correo ni clave, y se puede jugar como invitado. Los resultados se guardan en SQLite para un ranking futuro, en el que los bots no participan. El nombre nunca recupera un asiento. Ver `docs/fase-1-contratos.md`, sección 12.
+8. **Perfiles por nombre** (2026-12-30): el nombre es el perfil, sin correo ni clave, y se puede jugar como invitado. Los resultados se guardan en SQLite. El ranking (menú de la TV) ordena por ganadas y desempata por promedio de PV; cuentan solo partidas con al menos dos personas y los bots no participan. El nombre nunca recupera un asiento. Ver `docs/fase-1-contratos.md`, sección 12.
 
 ### Restricciones y objetivos clave
 1. **Plataforma objetivo:** Navegador de la TV en 16:9 horizontal, usable con flechas y OK o con puntero, y navegadores móviles en vertical. HTML, CSS y JavaScript sin framework, compilación ni CDN; funciona sin internet dentro de la LAN.
@@ -67,4 +67,4 @@ Para tener una única autoridad sobre el estado y simplificar reconexión, prueb
 4. **Fase 4 (Integración y Despliegue):** Pruebas de concurrencia y despliegue local/Coolify.
 
 ### Estado
-Fases 1 y 2 terminadas. Fase 3 funcional: falta probarla en una TV y en celulares reales (incluido Safari). Fase 4: concurrencia y despliegue con HTTPS probados en la PC (`tools/mesa.mjs`, `tools/nube.sh`); falta desplegar en un Coolify real (`docs/despliegue.md`). App de Android TV compilada y probada en un emulador; falta probarla en una TV real. Perfiles y registro de resultados hechos; faltan la pantalla y la fórmula del ranking.
+Fases 1 y 2 terminadas. Fase 3 funcional: falta probarla en una TV y en celulares reales (incluido Safari). Fase 4: concurrencia y despliegue con HTTPS probados en la PC (`tools/mesa.mjs`, `tools/nube.sh`); falta desplegar en un Coolify real (`docs/despliegue.md`). App de Android TV compilada y probada en un emulador; falta probarla en una TV real. Perfiles y ranking hechos.

@@ -17,11 +17,16 @@ import kotlin.io.path.exists
 /** [games]: partidas terminadas con ganador. */
 data class PlayerProfile(val id: String, val name: String, val games: Int)
 
+/** [average]: puntos totales por partida. */
+data class RankEntry(val position: Int, val name: String, val wins: Int, val games: Int, val average: Double)
+
 interface ProfileStore {
     fun find(name: String): PlayerProfile?
     fun findOrCreate(name: String): PlayerProfile
     /** Repetir un `matchId` no cambia nada. */
     fun record(result: MatchResult)
+    /** Los primeros [limit], según docs/fase-1-contratos.md, sección 12. */
+    fun ranking(limit: Int): List<RankEntry>
     /** Copia consistente en `respaldo/`. Sin base, no hace nada. Si a la base le faltan perfiles que el respaldo tiene, lo aparta en lugar de pisarlo. */
     fun backup()
 }
@@ -61,6 +66,13 @@ class SqliteProfileStore(private val dir: Path) : ProfileStore {
             "insert into results (match_id, seat, kind, profile_id, points, won, turns, bot_turns) values (?, ?, ?, (select id from profiles where id = ?), ?, ?, ?, ?)",
             result.matchId, s.seat, s.kind.name, s.profileId, s.points, s.won, s.turns, s.botTurns,
         )
+    }
+
+    override fun ranking(limit: Int): List<RankEntry> = use { c ->
+        c.prepareStatement(RANKING).use { q ->
+            q.setInt(1, limit)
+            q.executeQuery().use { r -> buildList { while (r.next()) add(RankEntry(r.getInt(1), r.getString(2), r.getInt(3), r.getInt(4), r.getDouble(5))) } }
+        }
     }
 
     @Synchronized override fun backup() {
@@ -112,6 +124,16 @@ class SqliteProfileStore(private val dir: Path) : ProfileStore {
         prepareStatement(sql).use { q -> args.forEachIndexed { i, a -> q.setObject(i + 1, a) }; q.executeUpdate() }
 
     private companion object {
+        /** Solo partidas con dos personas o más que hayan jugado; ganar con más de la mitad de los turnos hechos por un bot no suma victoria. */
+        const val RANKING = """
+            with valid as (select match_id from results where kind <> 'BOT' and bot_turns < turns group by match_id having count(*) >= 2),
+            totals as (
+                select p.name, sum(r.won and 2 * r.bot_turns <= r.turns) as wins, count(*) as games, avg(r.points) as average
+                from results r join profiles p on p.id = r.profile_id where r.match_id in (select match_id from valid) group by p.id
+            )
+            select rank() over (order by wins desc, average desc) as position, name, wins, games, average
+            from totals order by position, games desc, name limit ?"""
+
         /** El paso N lleva del esquema N al N + 1. No se edita uno ya publicado: se agrega otro. */
         val SCHEMA = listOf(
             listOf(

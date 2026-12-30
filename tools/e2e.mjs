@@ -59,6 +59,13 @@ for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   if (!await tv.ev(`const c=document.querySelector('.credit a').getBoundingClientRect();return document.querySelector('.credit a').href==='https://www.hdsoluciones.com.ar/'&&[...document.querySelectorAll('.join button')].every(b=>{const r=b.getBoundingClientRect();return r.right<=c.left||r.bottom<=c.top||r.left>=c.right})`)) errors.push('El crédito falta o se encima con un botón en ' + w)
   if (!await tv.ev(`return [...document.querySelectorAll('.join h1,.join p,.join button')].every(x=>{const r=x.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})`)) errors.push('El menú de la TV no entra en ' + w)
 }
+// Ranking: entra completo en cada tamaño y Atrás vuelve al menú, con el foco donde estaba.
+await tv.click('Ranking'); await tv.until(`document.querySelector('#rank')&&document.activeElement.id==='keep'`, 'ranking')
+for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
+  await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-ranking-' + w)
+  if (!await tv.ev(`const a=[...document.querySelectorAll('#rank h1,#rank table,#rank header+p,#rank small,#rank button,#rank .credit')].map(x=>x.getBoundingClientRect());return a.every((r,i)=>r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight&&a.every((q,j)=>j<=i||r.right<=q.left||q.right<=r.left||r.bottom<=q.top||q.bottom<=r.top))&&[...document.querySelectorAll('#rank td')].every(x=>x.scrollWidth<=x.clientWidth+1)`)) errors.push('El ranking no entra o se encima en ' + w)
+}
+if (!await tv.ev(`return seisCostas.back()&&document.activeElement.id==='ranking'`)) errors.push('Atrás no vuelve del ranking')
 if (await tv.ev(`return !!document.querySelector('#awake')`)) errors.push('El menú impide que la TV descanse')
 // El fondo del menú va y vuelve en bucle. Se acelera: el descanso dura 1 s y los videos corren a 8x.
 const fast = await page(base + '/tv', 960, 540, false, `const st=setTimeout;window.setTimeout=(f,t,...a)=>st(f,t===20000?1000:t,...a);const pl=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){this.playbackRate=8;(window.clips??=[]).push(this.src.split('/').pop());return pl.call(this)}`)

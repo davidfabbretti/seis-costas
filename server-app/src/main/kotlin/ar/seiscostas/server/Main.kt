@@ -28,6 +28,7 @@ import kotlin.time.Duration.Companion.seconds
 /** Con [guest] en false, [name] es un perfil: la primera vez hay que repetir el pedido con [confirmed]. */
 @Serializable data class JoinRequest(val joinCode: String, val name: String, val guest: Boolean = true, val confirmed: Boolean = false)
 @Serializable data class JoinResponse(val gameId: String, val playerId: PlayerId, val playerToken: String)
+@Serializable data class RankRow(val position: Int, val name: String, val wins: Int, val games: Int, val average: Double)
 /** Para que una app reconozca que la dirección es de un servidor de Seis Costas. */
 @Serializable data class InfoResponse(val app: String, val protocol: Int)
 @Serializable data class ErrorResponse(val code: String, val name: String? = null, val games: Int? = null)
@@ -103,6 +104,16 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
         }
 
         get("/api/games") { if (call.isTv()) call.respond(withContext(Dispatchers.IO) { lobby.list() }) }
+
+        get("/api/ranking") {
+            if (!call.isTv()) return@get
+            val rows = try { withContext(Dispatchers.IO) { profiles.ranking(10) } } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                call.application.log.error("No se puede leer el ranking", e)
+                return@get call.fail(HttpStatusCode.Conflict, "PROFILES_UNAVAILABLE")
+            }
+            call.respond(rows.map { RankRow(it.position, it.name, it.wins, it.games, it.average) })
+        }
 
         post("/api/games") {
             if (!call.isTv()) return@post

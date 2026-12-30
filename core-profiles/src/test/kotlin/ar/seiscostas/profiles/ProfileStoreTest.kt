@@ -62,6 +62,32 @@ class ProfileStoreTest {
         assertContentEquals(good, copy.readBytes())
     }
 
+    /** Cada asiento: perfil (null, invitado; "bot", bot), puntos, turnos y turnos de bot. Gana el primero. */
+    private fun play(id: String, vararg seats: List<Any?>) = store.record(MatchResult(id, "", seats.mapIndexed { i, (who, points, turns, byBot) ->
+        val kind = when (who) { null -> SeatKind.GUEST; "bot" -> SeatKind.BOT; else -> SeatKind.PROFILE }
+        SeatResult(i, kind, (who as String?).takeIf { kind == SeatKind.PROFILE }, points as Int, i == 0, turns as Int, byBot as Int) }))
+    private fun ranked() = store.ranking(10).map { listOf(it.position, it.name, it.wins, it.games, it.average) }
+
+    @Test fun `el ranking ordena por ganadas y desempata por promedio`() {
+        assertEquals(emptyList(), ranked())
+        val (a, b, c, d) = listOf("Ana", "Beto", "Caro", "Dani").map { store.findOrCreate(it).id }
+        store.findOrCreate("Nunca jugó")
+        play("m1", listOf(a, 10, 9, 0), listOf(b, 4, 9, 0)); play("m2", listOf(b, 10, 9, 0), listOf(a, 9, 9, 0))
+        play("m3", listOf(c, 11, 9, 0), listOf(d, 2, 9, 0)); play("m4", listOf(null, 10, 9, 0), listOf(d, 2, 9, 0), listOf(c, 8, 9, 0))
+        assertEquals(listOf(listOf(1, "Ana", 1, 2, 9.5), listOf(1, "Caro", 1, 2, 9.5), listOf(3, "Beto", 1, 2, 7.0), listOf(4, "Dani", 0, 2, 2.0)), ranked())
+        assertEquals(listOf("Ana", "Caro"), store.ranking(2).map { it.name })
+    }
+
+    @Test fun `el ranking no cuenta partidas de una sola persona ni victorias jugadas por un bot`() {
+        val (a, b) = listOf("Ana", "Beto").map { store.findOrCreate(it).id }
+        play("sola", listOf(a, 10, 9, 0), listOf("bot", 5, 9, 9), listOf("bot", 5, 9, 9), listOf("bot", 5, 9, 9))
+        play("ausente", listOf(a, 10, 9, 0), listOf(b, 5, 9, 9)) // la otra persona nunca terminó un turno
+        assertEquals(emptyList(), ranked())
+        play("invitado", listOf(a, 10, 10, 5), listOf(null, 5, 9, 0)) // justo la mitad: vale
+        play("prestada", listOf(b, 10, 9, 5), listOf(a, 6, 9, 0))
+        assertEquals(listOf(listOf(1, "Ana", 1, 2, 8.0), listOf(2, "Beto", 0, 1, 10.0)), ranked())
+    }
+
     @Test fun `si la base se pierde, el respaldo anterior se aparta en lugar de pisarse`() {
         store.findOrCreate("Ana"); store.backup()
         val folder = dir.resolve("respaldo")

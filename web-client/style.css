@@ -105,3 +105,5 @@ a.button { display: grid; place-items: center; min-height: 48px; padding: .5rem 
 @keyframes hd-out { to { opacity: 0; visibility: hidden; } } @keyframes hd-in { from { opacity: 0; transform: scale(.55); } } @keyframes hd-up { from { opacity: 0; transform: translateY(.6em); } }
 @keyframes hd-x { from { transform: scaleX(0); } } @keyframes hd-y { from { transform: scaleY(0); } } @keyframes hd-shine { to { transform: translateX(200px); } }
 @media (prefers-reduced-motion: reduce) { #hd svg, #hd p, #hd i, #hd svg * { animation: none; } #hd .shine { display: none; } }
+#rank h1 { font-size: 3em; } #rank table { width: 74%; border-collapse: collapse; background: var(--deep); border-radius: 14px; } #rank th, #rank td { padding: .28em .9em; text-align: right; font-variant-numeric: tabular-nums; }
+#rank th { color: var(--soft); font-size: .85em; } #rank td { border-top: 1px solid var(--line); font-size: 1.1em; } #rank :is(th, td):nth-child(2) { width: 50%; text-align: left; font-weight: 700; } #rank footer small { margin-bottom: .6em; }

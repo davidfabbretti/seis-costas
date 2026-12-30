@@ -73,6 +73,7 @@ interface GameStore {
 | `GET /api/games` | La TV lista las partidas guardadas. `live` marca la que está abierta en alguna pantalla; el menú consulta cada 3 s |
 | `POST /api/games` | La TV crea, o reanuda con `resume` → `gameId`, `joinUrl`, `qr` (filas de 0 y 1). Si otra partida está abierta en alguna pantalla responde 409 `GAME_LIVE`, salvo con `"replace":true` |
 | `POST /api/games/{gameId}/end` | La TV termina una partida sin ganador (X13), esté abierta o guardada. Repetirlo no cambia nada |
+| `GET /api/ranking` | La TV pide los 10 primeros: `position`, `name`, `wins`, `games`, `average`. Ver sección 12 |
 | `POST /api/join` | `joinCode`, `name`, `guest` (por defecto `true`) y `confirmed` (por defecto `false`) → `gameId`, `playerId`, `playerToken`. Ver sección 12 |
 | `GET /j/{joinCode}` | Página del celular (destino del QR) |
 | `GET /tv` | Página de la TV |
@@ -197,3 +198,7 @@ Una sola instancia por volumen: la partida activa vive en memoria. Despliegue: `
 - `matchId` cambia al empezar y en cada `REMATCH`.
 - El resultado se guarda en `pending` en la misma escritura que termina la partida; después pasa a SQLite y se quita. Si falla, se reintenta cada 30 s y al arrancar. Repetir un `matchId` no cambia nada.
 - **Base:** `/data/perfiles.db`; copia diaria en `/data/respaldo/perfiles.db`. Si a la base le faltan perfiles que están en la copia, la copia se aparta como `perfiles-anterior-*.db` y no se pisa. Si falla, las partidas siguen.
+- **Ranking** (decidido por el usuario el 2026-12-30): por partidas ganadas y, si empatan, por promedio de puntos totales. Quienes empatan en ambos comparten el puesto. Solo entran perfiles.
+  - Cuentan las partidas con al menos dos personas, sean perfiles o invitados. Una persona es quien terminó al menos un turno propio.
+  - Una victoria no cuenta si un bot terminó más de la mitad de los turnos de quien ganó; la partida sí figura como jugada.
+  - Se calcula al pedirlo, desde los resultados guardados. Exige la credencial de la TV, para no mostrar los nombres a cualquiera en internet.

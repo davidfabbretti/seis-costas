@@ -50,12 +50,25 @@ async function home() {
     page(h('p', { role: 'alert' }, `Ya hay una partida abierta: ${who(g)}. Si abrís otra, esa se cierra para todos y queda guardada.`), h('div', { class: 'saved' },
       btn('Unirse', go({ resume: g.gameId }), 'main', 'join'), btn('Abrir otra igual', go({ ...body, replace: true }), '', 'replace'), btn('Volver', list, '', 'keep'))); focus()
   }
+  const ranking = async () => {
+    let rows
+    try { rows = await api('/api/ranking', null, token) } catch (x) { return x.status === 401 ? pair() : toast(x.code === 'PROFILES_UNAVAILABLE' ? 'Ahora no se puede leer el ranking.' : x.message) }
+    if (mine !== visit) return
+    undo = () => { list(); document.getElementById('ranking').focus() }
+    const cell = (tag, ...kids) => h(tag, tag === 'th' ? { scope: 'col' } : {}, kids)
+    mount(app, h('div', { class: 'join', id: 'rank' }, h('header', {}, h('h1', {}, 'Ranking')),
+      rows.length ? h('table', {}, h('thead', {}, h('tr', {}, ['', 'Jugador', 'Ganadas', 'Jugadas', 'Promedio de PV'].map(t => cell('th', t)))),
+        h('tbody', {}, rows.map(r => h('tr', {}, cell('td', r.position + '.º'), cell('td', r.name), cell('td', String(r.wins)), cell('td', String(r.games)), cell('td', r.average.toFixed(1).replace('.', ','))))))
+        : h('p', {}, 'Todavía no hay partidas para el ranking.'),
+      h('footer', {}, h('small', {}, 'Cuentan las partidas con al menos dos personas. Si empatan en ganadas, define el promedio.'), btn('Volver', undo, 'main', 'keep')), credit()))
+    focus()
+  }
   const list = () => {
     const kept = document.activeElement?.id, open = games.filter(g => !g.finished).sort((a, b) => b.live - a.live).slice(0, 3)
     const fresh = open.some(g => g.live && !joined.has(g.gameId)) // recién apareció: el foco va ahí y no queda en «Partida nueva»
     joined = new Set(open.filter(g => g.live).map(g => g.gameId)); undo = null
     page(open.map((g, i) => h('div', { class: 'saved' }, btn(`${g.live ? 'Unirse' : 'Reanudar'}: ${who(g)}`, go({ resume: g.gameId }), i ? '' : 'main', g.gameId), btn('Terminar', () => ask(g), '', 'end' + i))),
-      h('div', { class: 'saved' }, btn('Partida nueva', go({}), open.length ? '' : 'main', 'new'),
+      h('div', { class: 'saved' }, btn('Partida nueva', go({}), open.length ? '' : 'main', 'new'), btn('Ranking', ranking, '', 'ranking'),
         btn('Cómo se juega', () => { history.replaceState(null, '', '#menu'); location.href = '/instrucciones' }, '', 'help')))
     const same = !fresh && kept && document.getElementById(kept)
     same ? same.focus() : focus()
