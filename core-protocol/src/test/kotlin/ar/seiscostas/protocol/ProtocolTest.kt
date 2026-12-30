@@ -37,7 +37,7 @@ class ProtocolTest {
             PlaceShelter(1), PlaceWalkway(1), Roll, Discard(r), MoveMist(1), Steal(2), Steal(),
             BankTrade(Resource.REED, Resource.SALT), OfferCreate(1, r, mapOf(Resource.SLATE to 1)), OfferAccept(1),
             OfferReject(1), OfferCancel(1), StartBuild, BuildWalkway(1), BuildShelter(1), BuildLighthouse(1), BuyCard,
-            PlayCard(1, r, Resource.CORAL), EndTurn, AddBot(1), StartGame, Pause, Resume, SeatToBot(3),
+            PlayCard(1, r, Resource.CORAL), EndTurn, AddBot(1), StartGame, Pause, Resume, SeatToBot(3), SeatToBot(3, on = false),
         ).forEach { roundTrip(Command(gameId = "g", cmdId = "c", action = it)) }
     }
 

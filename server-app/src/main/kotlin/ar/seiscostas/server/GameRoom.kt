@@ -256,8 +256,16 @@ class GameRoom(
             is SeatToBot -> {
                 val s = seats.getOrNull(a.seat) ?: return EngineResult.Rejected("BAD_ID")
                 if (s.vacant) return EngineResult.Rejected("SEAT_EMPTY")
-                if (seats.none { it !== s && it.byPhone }) return PHONE_REQUIRED
-                s.takeover = true
+                if (a.on) {
+                    if (seats.none { it !== s && it.byPhone }) return PHONE_REQUIRED
+                    s.takeover = true
+                } else {
+                    if (s.info.isBot) return EngineResult.Rejected("SEAT_IS_BOT")
+                    if (s.client == null) return EngineResult.Rejected("SEAT_OFFLINE") // al volver lo recupera solo
+                    val waited = waiting
+                    s.takeover = false
+                    if (waited && started && !paused) resume() // los plazos empiezan de nuevo
+                }
             }
             Rematch -> {
                 if (!started || !over) return EngineResult.Rejected("WRONG_PHASE")

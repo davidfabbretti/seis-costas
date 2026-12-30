@@ -25,6 +25,7 @@ const ERRORS = {
   NO_PIECES: 'No te quedan piezas de ese tipo.', BANK_EMPTY: 'El banco no tiene ese recurso.', OFFER_UNAVAILABLE: 'La oferta ya no está disponible.',
   OFFER_ALREADY_OPEN: 'Ya tenés una oferta abierta.', EMPTY_SIDE: 'La oferta tiene que incluir recursos de ambos lados.', SAME_RESOURCE: 'No puede ser el mismo recurso de ambos lados.',
   PAUSED: 'La partida está en pausa.', STORAGE_ERROR: 'El servidor no pudo guardar. Probá de nuevo.', SEAT_TAKEN_BY_BOT: 'Un bot tiene tu asiento.',
+  SEAT_IS_BOT: 'Ese lugar es de un bot.', SEAT_OFFLINE: 'Ese celular no está conectado. Al volver, recupera su lugar.',
   SEATS_EMPTY: 'Faltan ocupar asientos.', PHONE_REQUIRED: 'Tiene que haber al menos un celular jugando.', BAD_CODE: 'El código no es correcto.', TOO_MANY_ATTEMPTS: 'Demasiados intentos. Esperá un minuto.',
   NO_SEAT: 'La partida ya empezó o está completa.', BAD_NAME: 'Escribí un nombre de hasta 16 letras.', NAME_SEATED: 'Ese nombre ya está en esta partida. Usá otro.',
   PROFILES_UNAVAILABLE: 'Ahora no se pueden usar perfiles. Podés jugar como invitado.', CANNOT_OPEN: 'No se pudo abrir la partida.',

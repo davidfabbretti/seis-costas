@@ -5,7 +5,7 @@ import { welcome, leave } from './intro.js'
 import { awake } from './awake.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas-tv'
-let token = storage.get(KEY), game, link, view, last, online = false, menu = false, ending = false
+let token = storage.get(KEY), game, link, view, last, online = false, ending = false
 let cheer // festejo en curso: el panel del final espera a que termine
 let visit = 0, poll, undo // menú: visita actual, próxima consulta y cómo cancelar la pregunta abierta
 const POLL = 3000
@@ -14,7 +14,7 @@ const board = createBoard('Tablero de la partida')
 const btn = (label, f, cls = '', id) => h('button', { class: cls, onclick: f, id }, label)
 const ICONS = {
   play: 'M7 4.5v15l12-7.5z', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18',
-  podium: 'M9 20V6h6v14M9 11H3v9h18v-6h-6', help: 'M12 6.5C10 5 7 4.500 3 5v13.500c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500V20',
+  podium: 'M9 20V6h6v14M9 11H3v9h18v-6h-6', robot: 'M12 3v4M5 7h14v12H5zM9.500 11.500v1.500M14.500 11.500v1.500M9.500 16h5M2 11v4M22 11v4', help: 'M12 6.5C10 5 7 4.500 3 5v13.500c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500V20',
 }
 const icon = k => s('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: ICONS[k] }))
 const focus = () => app.querySelector('button.main, input, button')?.focus()
@@ -34,7 +34,7 @@ function pair(error) {
 }
 /** Menú. Se actualiza solo: si otra pantalla abre una partida, aparece primera para unirse. */
 async function home() {
-  link?.close(); link = view = last = null; cheer = clearTimeout(cheer); menu = ending = false; awake(false); welcome()
+  link?.close(); link = view = last = null; cheer = clearTimeout(cheer); ending = false; awake(false); welcome()
   const mine = quit()
   let games, failed = false, joined = new Set()
   const go = body => async () => { try { game = await api('/api/games', body, token); start() } catch (x) { if (x.code === 'GAME_LIVE') return taken(body); toast(x.message); if (x.status === 404) home() } }
@@ -137,22 +137,29 @@ function render() {
       h('aside', {},
         h('p', { class: 'status', role: 'status' }, !online ? 'Reconectando…' : over ? view.winnerId == null ? 'Partida terminada, sin ganador' : `¡Ganó ${view.players[view.winnerId].name}!` : view.paused ? 'Partida en pausa' : !hasPhone(view.players) ? 'Esperando un celular' : `${active.name} ${PHASE[view.phase]}`, view.dice.length > 0 && h('span', { class: 'dice' }, view.dice.map(d => h('i', {}, String(d))))),
         view.players.map(p => h('div', { class: `player${p.id === view.activePlayerId ? ' active' : ''}`, 'data-p': p.id }, badge(p.id), h('div', {}, h('p', { class: 'who' }, h('b', {}, p.name), h('small', {}, [p.isBot && 'Bot', !p.isBot && !p.connected && 'Desconectado', p.hasGreatCrossing && 'Gran travesía', p.hasCoastGuard && 'Guardia costera'].filter(Boolean).join(' · '))), h('small', {}, [plural(p.resourceCount, 'recurso', 'recursos'), plural(p.cardCount, 'carta', 'cartas'), plural(p.lookoutsPlayed, 'vigía', 'vigías'), `travesía ${p.crossingLength}`].join(' · '))),
-          menu && !p.isBot && hasPhone(view.players, p.id) ? btn('Ceder a un bot', act({ type: 'SEAT_TO_BOT', seat: p.id }), '', 'cede' + p.id) : h('strong', {}, String(p.publicPoints), h('small', {}, 'PV')))),
+          robot(p, over), h('strong', {}, String(p.publicPoints), h('small', {}, 'PV')))),
         view.offers.map(o => h('p', { class: 'offer' }, `${view.players[o.from].name} ofrece ${resText(o.give)} por ${resText(o.want)}${o.to != null ? ' a ' + view.players[o.to].name : ''}`)),
         h('section', { class: 'plays' }, h('h3', {}, 'Últimas jugadas'), h('ul', { class: 'log' }, view.log.slice(-12).reverse().map(e => h('li', {}, badge(e.actor), h('span', {}, logText(e, view.players)))))),
         h('section', { class: 'costs', 'aria-label': 'Costos' }, COSTS.map(c => h('div', { class: 'cost' }, pieceIcon(c.piece, view.activePlayerId), h('div', {}, h('b', {}, c.name), costIcons(c.cost))))),
         ending && !over && view.paused ? h('div', { class: 'btns' }, h('p', { class: 'sure', role: 'alert' }, '¿Terminar la partida? Queda sin ganador y no se puede reanudar.'),
           btn('No, volver', () => { ending = false; render() }, 'main', 'keep'), btn('Sí, terminar', () => end(game.gameId, () => { ending = false }), '', 'end')) :
-        h('div', { class: 'btns' }, !over && btn(view.paused ? 'Reanudar' : 'Pausar', act({ type: view.paused ? 'RESUME' : 'PAUSE' }), view.paused ? 'main' : '', 'pause'), !over && btn(menu ? 'Listo' : 'Asientos', () => { menu = !menu; render() }, '', 'seats'), !over && view.paused && btn('Terminar partida', () => { ending = true; menu = false; render() }, '', 'finish'), !over && view.paused && btn('Menú', home, '', 'home')))))
+        h('div', { class: 'btns' }, !over && btn(view.paused ? 'Reanudar' : 'Pausar', act({ type: view.paused ? 'RESUME' : 'PAUSE' }), view.paused ? 'main' : '', 'pause'), !over && view.paused && btn('Terminar partida', () => { ending = true; render() }, '', 'finish'), !over && view.paused && btn('Menú', home, '', 'home')))))
   }
   (kept && document.getElementById(kept) || app.querySelector('button.main:not([disabled]), button:not([disabled])'))?.focus({ preventScroll: true })
   replay()
+}
+/** Quién juega ese lugar. Encendido: un bot. Solo se puede tocar si hay una persona a quien reemplazar o devolverle el asiento. */
+function robot(p, over) {
+  const back = p.isBot && p.connected // cedido, con el celular esperando
+  if (p.isBot && !back || over) return p.isBot && h('span', { class: 'robot on', title: 'Juega un bot' }, icon('robot'))
+  const label = back ? `Devolverle el lugar a ${p.name}` : `Que un bot juegue por ${p.name}`
+  return h('button', { class: `robot${back ? ' on' : ''}`, id: 'robot' + p.id, title: label, 'aria-label': label, 'aria-pressed': String(back), disabled: !back && !hasPhone(view.players, p.id), onclick: () => link.act({ type: 'SEAT_TO_BOT', seat: p.id, on: !back }) }, icon('robot'))
 }
 /** Botón Atrás del control: deshace un paso. Falso si no queda nada que deshacer y la app puede cerrarse (docs/android-tv.md). */
 function back() {
   if (undo) undo()
   else if (!view) return false
-  else if (ending || menu) { ending = menu = false; render() }
+  else if (ending) { ending = false; render() }
   else if (view.phase === 'LOBBY' || view.phase === 'GAME_OVER' || view.paused) home()
   else toast('Para salir, pausá la partida y elegí Menú.')
   return true
@@ -166,7 +173,7 @@ addEventListener('keydown', e => {
   const c = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r] }, a = c(from ?? app)
   // Primero lo que está justo enfrente, aunque no esté centrado; entre varios a igual distancia, el primero.
   const facing = (p, q) => d[0] ? p.top < q.bottom && q.top < p.bottom : p.left < q.right && q.left < p.right
-  const best = [...app.querySelectorAll('button:not([disabled]), input')].filter(x => x !== from).map(x => { const b = c(x), dx = b[0] - a[0], dy = b[1] - a[1], f = dx * d[0] + dy * d[1]; return [f, facing(a[2], b[2]) ? f : 1e5 + f + 2 * Math.abs(dx * d[1] + dy * d[0]), x] }).filter(x => x[0] > 4).sort((x, y) => x[1] - y[1])[0]
+  const best = [...app.querySelectorAll('button:not([disabled]), input')].filter(x => x !== from).map(x => { const b = c(x), dx = b[0] - a[0], dy = b[1] - a[1], f = Math.round(dx * d[0] + dy * d[1]); return [f, facing(a[2], b[2]) ? f : 1e5 + f + 2 * Math.abs(dx * d[1] + dy * d[0]), x] }).filter(x => x[0] > 4).sort((x, y) => x[1] - y[1])[0]
   if (best) { best[2].focus(); e.preventDefault() }
 })
 token ? home() : pair()

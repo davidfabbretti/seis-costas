@@ -120,7 +120,23 @@ await tv.click('Partida nueva'); await tv.until(`document.querySelector('.url')`
 const guest = await page(base + new URL(await tv.ev(`return document.querySelector('.url').textContent`)).pathname, 320, 568, true)
 await guest.until(`document.querySelector('#guest')`, 'jugar como invitado')
 await guest.ev(`document.querySelector('#name').value='Invitada'`); await guest.click('Jugar como invitado'); await guest.until(`document.querySelector('.hand')`, 'mano del invitado')
-await tv.click('Volver'); await tv.until(`document.querySelector('#end0')`, 'menú'); await tv.click('Terminar'); await tv.click('Sí, terminar'); await tv.until(`document.querySelector('#new')&&!document.querySelector('#end0')`, 'menú')
+// Robot de cada jugador: con dos personas se enciende y se apaga; los bots fijos lo muestran sin poder tocarlo.
+const post = async (path, body) => (await fetch(base + path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } })).json()
+const joinCode = (await tv.ev(`return document.querySelector('.url').textContent`)).split('/').pop(), other = await post('/api/join', { joinCode, name: 'Otra' })
+const ws2 = new WebSocket(base.replace('http', 'ws') + '/ws'); ws2.onopen = () => ws2.send(JSON.stringify({ v: 1, type: 'hello', gameId: other.gameId, role: 'PLAYER', token: other.playerToken }))
+for (const i of [2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
+await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar con dos'); await tv.click('Empezar'); await tv.until(`document.querySelector('#robot0')`, 'robot')
+await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, 'pausa con robots')
+if (!await tv.ev(`return document.querySelectorAll('button.robot').length===2&&document.querySelectorAll('span.robot.on').length===2&&!document.querySelector('#seats')`)) errors.push('Los robots no coinciden con los asientos')
+await tv.ev(`const b=document.querySelector('#robot0');b.focus();b.click()`); await tv.until(`document.querySelector('#robot0.on[aria-pressed=true]')&&document.activeElement.id==='robot0'&&document.querySelector('#robot1').disabled`, 'robot encendido')
+await guest.until(`/Un bot está jugando por vos|pausa/.test(document.querySelector('.status').textContent)`, 'aviso en el celular')
+for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
+  await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-robots-' + w)
+  if (!await tv.ev(`const b=[...document.querySelectorAll('.btns button')].map(x=>x.getBoundingClientRect());return b.every(r=>r.top===b[0].top&&r.bottom<=innerHeight&&r.right<=innerWidth)&&new Set([...document.querySelectorAll('.player')].map(x=>Math.round(x.getBoundingClientRect().height))).size===1&&[...document.querySelectorAll('.player')].every(p=>{const q=p.getBoundingClientRect(),r=p.querySelector('.robot').getBoundingClientRect(),s=p.querySelector('strong').getBoundingClientRect(),t=p.querySelector('.who').getBoundingClientRect();return r.top>=q.top&&r.bottom<=q.bottom&&r.right<=s.left&&t.right<=r.left&&s.right<=q.right})`)) errors.push('Los robots o los botones no entran en ' + w)
+}
+await tv.ev(`document.querySelector('#robot0').click()`); await tv.until(`document.querySelector('#robot0[aria-pressed=false]')&&!document.querySelector('#robot1').disabled`, 'robot apagado')
+ws2.close(); await tv.until(`document.querySelector('#robot0').disabled`, 'el último celular no se puede reemplazar')
+await tv.click('Menú'); await tv.until(`document.querySelector('#end0')`, 'menú'); await tv.click('Terminar'); await tv.click('Sí, terminar'); await tv.until(`document.querySelector('#new')&&!document.querySelector('#end0')`, 'menú')
 await tv.click('Partida nueva')
 await tv.until(`document.querySelector('.url')`, 'lobby')
 const url = await tv.ev(`return document.querySelector('.url').textContent`)

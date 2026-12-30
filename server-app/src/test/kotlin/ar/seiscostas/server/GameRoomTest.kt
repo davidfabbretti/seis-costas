@@ -348,4 +348,19 @@ class GameRoomTest {
         withTimeout(2_000) { r.tick(); assertNotNull(r.join("Ana")) }
         go.countDown(); slow.join(); assertTrue(store.last!!.pending.isEmpty()); assertEquals("Ana", store.last!!.seats[0].name)
     }
+
+    @Test fun `la TV cede un asiento a un bot y lo devuelve`() = runBlocking<Unit> {
+        val t = table(2); val (a, b) = t.phones
+        assertNull(t.room.code(t.tv, SeatToBot(0)))
+        t.tv.drain(); t.room.attach(Client(null)); t.tv.tvView().players[0].let { assertEquals(true to true, it.isBot to it.connected) }
+        assertEquals("SEAT_TAKEN_BY_BOT", t.room.code(a, Roll))
+        assertNull(t.room.code(t.tv, SeatToBot(0, on = false)))
+        assertNotEquals("SEAT_TAKEN_BY_BOT", t.room.code(a, Roll))
+        assertNull(t.room.code(t.tv, SeatToBot(0, on = false))) // repetirlo no cambia nada
+        assertEquals("SEAT_IS_BOT", t.room.code(t.tv, SeatToBot(2, on = false)))
+        assertNull(t.room.code(t.tv, SeatToBot(0))); t.room.detach(a)
+        assertEquals("SEAT_OFFLINE", t.room.code(t.tv, SeatToBot(0, on = false)))
+        assertEquals("PHONE_REQUIRED", t.room.code(t.tv, SeatToBot(1))) // X14
+        assertEquals("TV_ONLY", t.room.code(b, SeatToBot(1, on = false)))
+    }
 }

@@ -159,6 +159,7 @@ Del servidor al cliente:
 - Sin TV ni celulares conectados, la partida se pausa sola.
 - X14: con la TV pero sin ningún celular jugando, nada avanza y `paused` sigue en `false`; los clientes lo deducen de `connected` e `isBot`. Al volver un celular sigue sola, con los plazos desde cero.
 - En el lobby, un asiento libre tiene nombre vacío. `START_GAME` exige los cuatro ocupados y un celular conectado. `ADD_BOT`, `START_GAME` y `SEAT_TO_BOT` responden `PHONE_REQUIRED` si dejarían la mesa sin ninguno (X14).
+- `SEAT_TO_BOT` lleva `seat` y `on` (por defecto `true`). Con `on: false` la persona recupera su asiento sin reconectarse; exige que su celular esté conectado (`SEAT_OFFLINE`) y no vale para un bot fijo (`SEAT_IS_BOT`). En las vistas, un asiento cedido es `isBot` y `connected` a la vez.
 - `REMATCH` solo vale en `GAME_OVER` (`WRONG_PHASE`) y con un celular conectado (`PHONE_REQUIRED`, X14). Empieza enseguida otra partida, con tablero, mazo y primer jugador nuevos, en la misma sala: conserva `gameId`, `joinCode`, asientos, nombres, bots y credenciales, así nadie vuelve a escanear. El autoguardado de la partida terminada se reemplaza.
 
 ## 10. Configuración
