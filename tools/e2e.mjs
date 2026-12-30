@@ -103,6 +103,12 @@ await tv2.click('Abrir otra igual'); await tv2.until(`document.querySelector('.u
 await tv.until(`document.activeElement.textContent.startsWith('Unirse')`, 'volver sola al menú')
 await tv2.ev(`return seisCostas.back()`); await tv2.until(`document.querySelector('#new')`, 'menú'); await tv2.cdp('Page.close')
 for (let i = 0; i < 2; i++) { await tv.until(`document.querySelector('#end0')`, 'sala sobrante'); await tv.click('Terminar'); await tv.click('Sí, terminar'); await tv.until(`document.querySelector('#new')`, 'menú') }
+// Un invitado entra en un solo toque, sin confirmar nada, en el celular más chico.
+await tv.click('Partida nueva'); await tv.until(`document.querySelector('.url')`, 'sala del invitado')
+const guest = await page(base + new URL(await tv.ev(`return document.querySelector('.url').textContent`)).pathname, 320, 568, true)
+await guest.until(`document.querySelector('#guest')`, 'jugar como invitado')
+await guest.ev(`document.querySelector('#name').value='Invitada'`); await guest.click('Jugar como invitado'); await guest.until(`document.querySelector('.hand')`, 'mano del invitado')
+await tv.click('Volver'); await tv.until(`document.querySelector('#end0')`, 'menú'); await tv.click('Terminar'); await tv.click('Sí, terminar'); await tv.until(`document.querySelector('#new')&&!document.querySelector('#end0')`, 'menú')
 await tv.click('Partida nueva')
 await tv.until(`document.querySelector('.url')`, 'lobby')
 const url = await tv.ev(`return document.querySelector('.url').textContent`)
@@ -112,7 +118,21 @@ await ph.ev(`document.querySelector('a.button').click()`); await ph.until(`docum
 if (await ph.ev(`return document.documentElement.scrollWidth`) > 390) errors.push('Las instrucciones se desbordan en el celular')
 await ph.ev(`document.querySelector('a.button').click()`); await ph.until(`document.querySelector('#name')`, 'volver a entrar')
 await ph.ev(`document.querySelector('#name').value='<b>Ana</b>';document.querySelector('form').requestSubmit()`)
+await ph.until(`document.querySelector('#confirm')`, 'confirmar nombre nuevo'); await ph.shot('celular-confirmar')
+if (!await ph.ev(`return document.querySelector('#confirm p').textContent.startsWith('«<b>Ana</b>» es un nombre nuevo')&&document.documentElement.scrollWidth<=390`)) errors.push('La confirmación del nombre está mal')
+await ph.click('Usar otro nombre'); await ph.until(`document.querySelector('#name')?.value==='<b>Ana</b>'`, 'volver conserva lo escrito')
+await ph.ev(`document.querySelector('form').requestSubmit()`); await ph.until(`document.querySelector('#confirm')`, 'confirmar otra vez'); await ph.click('Sí, crear perfil')
 await ph.until(`document.querySelector('.hand')`, 'mano')
+// Otro celular no puede usar un nombre que ya está sentado.
+await guest.cdp('Page.navigate', { url: base + '/instrucciones' }); await guest.until(`document.querySelector('.rules')`, 'instrucciones')
+const seat = await guest.ev(`const k=localStorage['seis-costas'];localStorage.removeItem('seis-costas');return k`) // comparte el almacenamiento con el otro celular: se aparta y se repone
+await guest.cdp('Page.navigate', { url: base + new URL(url).pathname }); await guest.until(`document.querySelector('#name')`, 'entrar')
+await guest.ev(`document.querySelector('#name').value='<b>ANA</b>';document.querySelector('form').requestSubmit()`)
+await guest.until(`document.querySelector('.error').textContent.startsWith('Ese nombre ya está')`, 'nombre ocupado'); await guest.shot('celular-ocupado')
+if (await guest.ev(`return document.documentElement.scrollWidth>320`)) errors.push('El ingreso se desborda en 320')
+await guest.ev(`localStorage['seis-costas']=${JSON.stringify(seat)}`)
+await guest.cdp('Page.close')
+for (let i = 0; i < 3; i++) { const k = errors.findIndex(e => /409 \(Conflict\) · \S+\/api\/join ·/.test(e)); if (k < 0) errors.push('Faltó un rechazo esperado al entrar'); else errors.splice(k, 1) }
 await tv.shot('tv-lobby'); if (await tv.ev(`return document.body.matches('.welcome,.intro')||!!document.querySelector('#scene video')`)) errors.push('La bienvenida sigue puesta en la sala')
 for (const i of [1, 2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar'); await tv.click('Empezar')
@@ -223,7 +243,7 @@ await tv.click('Partida nueva'); await tv.until(`document.querySelector('.url')`
 for (const i of [1, 2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
 await tv.until(`!document.querySelector('[id^=bot]')&&/para un celular/.test(document.body.textContent)&&document.querySelector('#start').disabled`, 'el último lugar para un celular'); await tv.shot('tv-falta-celular')
 await ph.cdp('Page.navigate', { url: base + new URL(await tv.ev(`return document.querySelector('.url').textContent`)).pathname }); await ph.until(`document.querySelector('#name')`, 'entrar a la segunda')
-await ph.ev(`document.querySelector('#name').value='Ana';document.querySelector('form').requestSubmit()`); await ph.until(`document.querySelector('.hand')`, 'mano de la segunda')
+await ph.ev(`document.querySelector('#name').value='<b>Ana</b>';document.querySelector('form').requestSubmit()`); await ph.until(`document.querySelector('.hand')`, 'mano de la segunda, sin volver a confirmar el nombre')
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar la segunda'); await tv.click('Empezar')
 await tv.until(`document.querySelector('#pause')`, 'segunda partida')
 if (!await tv.ev(`return seisCostas.back()&&!!document.querySelector('#pause')`)) problems.push('Atrás saca de una partida en curso')

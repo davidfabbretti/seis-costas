@@ -63,7 +63,10 @@ Después, poner a propósito un código equivocado en `/tv` y mirar *Logs* en Co
 - **Una sola instancia.** La partida activa vive en memoria; dos copias sobre el mismo volumen se pisarían.
 - **No publicar el puerto 8080.** Con `TRUST_PROXY=true` se confía en la dirección que informa el proxy; entrando directo se podría falsear.
 - **Las partidas** están en el volumen `partidas` (`/data/games`), fuera de los backups de bases de Coolify. No se pierden al redesplegar.
-- **La partida de casa y la de internet son distintas.** Cada servidor tiene las suyas.
+- **La partida de casa y la de internet son distintas.** Cada servidor tiene las suyas, y también sus propios perfiles.
+- **Los perfiles y resultados** están en `/data/perfiles.db`, en el mismo volumen. Al arrancar y cada 24 horas se copian a `/data/respaldo/perfiles.db`. Esa copia queda en el mismo disco: conviene llevarla afuera cada tanto con `docker cp <contenedor>:/data/respaldo/perfiles.db .`
+- **Para restaurarla**, con el contenedor detenido: `docker cp perfiles.db <contenedor>:/data/perfiles.db`, arrancarlo y darle el archivo al usuario del servidor: `docker exec -u 0 <contenedor> chown app /data/perfiles.db`.
+- **Volver a una versión anterior** a la de los perfiles: no puede abrir las partidas guardadas por esta, aunque tampoco las modifica.
 
 ## Pruebas
 | Comando | Qué prueba |

@@ -8,6 +8,9 @@ import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.server.testing.*
 import io.ktor.websocket.*
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.*
@@ -194,5 +197,58 @@ class ServerTest {
         assertFailsWith<IllegalArgumentException> { env("https://juego.example", "FARO22") }
         assertFailsWith<IllegalArgumentException> { env("https://juego.example", null) }
         env("https://juego.example", "FARO22COSTA"); env("http://192.168.0.10:8080", "FARO22")
+    }
+
+    private suspend fun HttpClient.newGame(tv: String) = json("/api/games", """{"replace":true}""", tv).read<GameResponse>()
+    private suspend fun HttpClient.enter(g: GameResponse, name: String, confirmed: Boolean = false) =
+        json("/api/join", """{"joinCode":"${g.joinCode}","name":"$name","guest":false,"confirmed":$confirmed}""")
+    private suspend fun HttpResponse.error() = read<ErrorResponse>().also { assertEquals(HttpStatusCode.Conflict, status) }
+
+    @Test fun `el nombre es el perfil y se confirma la primera vez`() = server { c ->
+        val tv = c.pair(); val g = c.newGame(tv)
+        assertEquals("NAME_NEW", c.enter(g, "David").error().code)
+        assertEquals(HttpStatusCode.OK, c.enter(g, "David", true).status)
+        // Ya sentado: ni confirmando ni escribiéndolo distinto se llega a su asiento.
+        for (n in listOf("David", "DAVÍD", " david ", "Da\u200Bvid")) for (sure in listOf(false, true)) assertEquals("NAME_SEATED", c.enter(g, n, sure).error().code, n)
+        val other = c.newGame(tv)
+        assertEquals(ErrorResponse("NAME_KNOWN", "David", 0), c.enter(other, "dávid").error())
+        assertEquals(HttpStatusCode.OK, c.enter(other, "dávid", true).status)
+        c.webSocket("/ws") {
+            say(Hello(gameId = other.gameId, role = Role.TV, token = tv))
+            assertEquals("David", ((hear() as StateMessage).view as PublicTvState).players[0].name)
+        }
+    }
+
+    @Test fun `el invitado entra directo con cualquier nombre`() = server { c ->
+        val g = c.newGame(c.pair()); c.enter(g, "David", true)
+        assertEquals(HttpStatusCode.OK, c.json("/api/join", """{"joinCode":"${g.joinCode}","name":"David"}""").status)
+    }
+
+    @Test fun `dos celulares crean el mismo nombre a la vez y queda uno solo`() = server { c ->
+        val g = c.newGame(c.pair())
+        val all = coroutineScope { List(6) { async { c.enter(g, "Ana", true).let { if (it.status == HttpStatusCode.OK) "OK" else it.error().code } } }.awaitAll() }
+        assertEquals(listOf("NAME_SEATED", "NAME_SEATED", "NAME_SEATED", "NAME_SEATED", "NAME_SEATED", "OK"), all.sorted())
+    }
+
+    @Test fun `sin el código de la partida no se averiguan nombres`() = server { c ->
+        val g = c.newGame(c.pair()); c.enter(g, "David", true)
+        assertEquals("BAD_CODE", c.enter(g.copy(joinCode = "NO"), "David").read<ErrorResponse>().code)
+    }
+
+    @Test fun `un nombre sin nada visible no sirve y con la partida llena no se crea el perfil`() = server { c ->
+        val tv = c.pair(); val g = c.newGame(tv)
+        assertEquals(HttpStatusCode.BadRequest, c.enter(g, "\u200B\u2060", true).status)
+        for (n in 1..4) assertEquals(HttpStatusCode.OK, c.enter(g, "P$n", true).status)
+        assertEquals("NO_SEAT", c.enter(g, "Tarde", true).error().code)
+        assertEquals("NAME_NEW", c.enter(c.newGame(tv), "Tarde").error().code)
+    }
+
+    @Test fun `con la base de perfiles dañada se juega como invitado`() {
+        dir.resolve("perfiles.db").writeText("esto no es una base".repeat(100))
+        server { c ->
+            val g = c.newGame(c.pair())
+            assertEquals("PROFILES_UNAVAILABLE", c.enter(g, "David").error().code)
+            assertEquals(HttpStatusCode.OK, c.json("/api/join", """{"joinCode":"${g.joinCode}","name":"David","guest":true}""").status)
+        }
     }
 }

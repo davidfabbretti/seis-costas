@@ -55,6 +55,16 @@ class GameStoreTest {
         assertTrue(dir.resolve("g1.json").exists())
     }
 
+    @Test fun `una partida del esquema 1 se carga con sus asientos como invitados`() {
+        store.save(snap(1))
+        val now = dir.resolve("g1.json").readText()
+        val old = now.replace("\"schemaVersion\":2", "\"schemaVersion\":1").replace(",\"matchId\":null,\"pending\":[]", "")
+            .replace(",\"profileId\":null,\"turns\":0,\"botTurns\":0", "")
+        assertFalse("profileId" in old || "\"pending\"" in old || old == now)
+        dir.resolve("g1.json").writeText(old)
+        assertEquals(snap(1), store.load("g1"))
+    }
+
     @Test fun `el identificador no puede salir de la carpeta`() {
         listOf("../x", "a/b", "", "g1.json").forEach { assertFailsWith<IllegalArgumentException> { store.load(it) } }
     }

@@ -8,22 +8,43 @@ const urlCode = location.pathname.match(/^\/j\/([^/]+)/)?.[1]?.toUpperCase() ?? 
 let me = storage.get(KEY), link, view, last, online = false, selected = null, sheet = null, draft = {}, turnSeen
 const board = createBoard('Tablero de la partida')
 
-function joinScreen(error) {
+/** [typed] conserva lo escrito al volver de la confirmación. */
+function joinScreen(error, typed = {}) {
   let busy = false
-  const code = h('input', { id: 'code', value: urlCode, maxlength: 6, autocapitalize: 'characters', autocomplete: 'off', required: true })
-  const name = h('input', { id: 'name', maxlength: 16, autocomplete: 'nickname', required: true, value: storage.get('nombre') ?? '' })
+  const code = h('input', { id: 'code', value: typed.code ?? urlCode, maxlength: 6, autocapitalize: 'characters', autocomplete: 'off', required: true })
+  const name = h('input', { id: 'name', maxlength: 16, autocomplete: 'nickname', required: true, value: typed.name ?? storage.get('nombre') ?? '' })
   const msg = h('p', { class: 'error', role: 'alert' }, error ?? '')
-  mount(app, h('form', {
-    class: 'join', onsubmit: async e => {
-      e.preventDefault(); if (busy) return; busy = true
-      try {
-        const r = await api('/api/join', { joinCode: code.value, name: name.value })
-        me = { ...r, joinCode: code.value.trim().toUpperCase() }; storage.set(KEY, me); storage.set('nombre', name.value.trim()); start()
-      } catch (x) { msg.textContent = x.message } finally { busy = false }
-    },
-  }, h('h1', {}, 'Seis Costas'), h('p', {}, 'Tu celular es tu mano privada y tu mando.'),
+  // El nombre ya confirmado en este celular («perfil») no se vuelve a preguntar.
+  const enter = async (guest, confirmed = false) => {
+    if (busy) return
+    busy = true; msg.textContent = ''
+    const n = name.value.trim(), c = code.value.trim().toUpperCase()
+    try {
+      const r = await api('/api/join', { joinCode: c, name: n, guest, confirmed: confirmed || storage.get('perfil') === n })
+      me = { ...r, joinCode: c }; storage.set(KEY, me); storage.set('nombre', n)
+      if (!guest) storage.set('perfil', n)
+      start()
+    } catch (x) {
+      if (x.code === 'NAME_NEW' || x.code === 'NAME_KNOWN') confirmName(x, n, () => enter(false, true), msg, () => joinScreen('', { name: n, code: c }))
+      else if (form.isConnected) msg.textContent = x.message
+      else joinScreen(x.message, { name: n, code: c })
+    } finally { busy = false }
+  }
+  const form = h('form', { class: 'join', onsubmit: e => { e.preventDefault(); enter(false) } }, h('h1', {}, 'Seis Costas'), h('p', {}, 'Tu celular es tu mano privada y tu mando.'),
     !urlCode && [h('label', { for: 'code' }, 'Código de la partida'), code],
-    h('label', { for: 'name' }, 'Tu nombre'), name, msg, h('button', { class: 'main' }, 'Entrar'), h('a', { class: 'button', href: '/instrucciones' }, 'Cómo se juega'), credit()))
+    h('label', { for: 'name' }, 'Tu nombre'), name, msg, h('button', { class: 'main' }, 'Entrar'),
+    h('button', { type: 'button', id: 'guest', onclick: () => form.reportValidity() && enter(true) }, 'Jugar como invitado', h('small', {}, 'No suma al ranking')), h('a', { class: 'button', href: '/instrucciones' }, 'Cómo se juega'), credit())
+  mount(app, form)
+}
+/** Evita perfiles repetidos por un error de tipeo y avisa si el nombre es de otra persona. */
+function confirmName({ code, name, games }, typed, yes, msg, back) {
+  const isNew = code === 'NAME_NEW'
+  mount(app, h('div', { class: 'join', id: 'confirm' },
+    h('h1', { tabindex: -1 }, isNew ? `¿Creamos el perfil de ${typed}?` : `¿Sos ${name}?`),
+    h('p', {}, isNew ? `«${typed}» es un nombre nuevo. Con él se van a guardar tus partidas para el ranking.`
+      : games ? `«${name}» ya jugó ${plural(games, 'partida', 'partidas')} acá.` : `«${name}» ya es el perfil de alguien.`),
+    msg, h('button', { class: 'main', onclick: yes }, isNew ? 'Sí, crear perfil' : 'Sí, soy yo'), h('button', { onclick: back }, 'Usar otro nombre')))
+  app.querySelector('h1').focus()
 }
 function start() {
   link?.close(); view = last = null

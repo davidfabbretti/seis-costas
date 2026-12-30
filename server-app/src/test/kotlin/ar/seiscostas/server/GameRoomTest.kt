@@ -4,6 +4,7 @@ import ar.seiscostas.ai.HeuristicBot
 import ar.seiscostas.ai.Profile
 import ar.seiscostas.engine.GameEngine
 import ar.seiscostas.engine.toPrivatePlayerState
+import ar.seiscostas.engine.totalPoints
 import ar.seiscostas.persistence.*
 import ar.seiscostas.protocol.*
 import kotlinx.coroutines.*
@@ -27,7 +28,8 @@ class GameRoomTest {
     private fun save(change: (SaveFile) -> SaveFile = { it }) = change(SaveFile(
         gameId = "g", rev = 0, savedAt = "", joinCode = "ABC234", started = false,
         seats = List(4) { Seat(it, "", false) }, state = GameEngine.newGame(List(4) { "" }, 4)))
-    private fun room(s: SaveFile = save()) = GameRoom(s, store, cfg) { now }
+    private val results = mutableListOf<MatchResult>(); private var dbBroken = false
+    private fun room(s: SaveFile = save()) = GameRoom(s, store, cfg, { if (dbBroken) throw IOException("sin base"); results += it }) { now }
 
     private fun Client.drain() = generateSequence { out.tryReceive().getOrNull() }.toList()
     private suspend fun GameRoom.cmd(c: Client, a: Action, id: String = "c${n++}"): ServerMessage {
@@ -40,9 +42,9 @@ class GameRoomTest {
     private class Table(val room: GameRoom, val tv: Client, val phones: List<Client>, val tokens: List<String>)
 
     /** [humans] personas y el resto bots, ya iniciada. */
-    private suspend fun table(humans: Int): Table {
+    private suspend fun table(humans: Int, profile: (Int) -> String? = { null }): Table {
         val r = room(); val tv = Client(null).also { r.attach(it) }
-        val joined = List(humans) { r.join("P$it")!! }
+        val joined = List(humans) { r.join("P$it", profile(it))!! }
         val phones = joined.map { j -> Client(j.seat).also { r.attach(it) } }
         for (s in humans..3) assertNull(r.code(tv, AddBot(s)))
         assertNull(r.code(tv, StartGame))
@@ -250,5 +252,100 @@ class GameRoomTest {
         t.tv.drain(); t.room.attach(Client(null))
         assertEquals(1, t.tv.tvView().board.vertices.count { it.building != null })
         assertIs<Ack>(t.room.cmd(p, PlaceShelter(0), "z")) // el reintento recibe la respuesta original
+    }
+
+    /** Juega hasta que alguien gana, sin dejar que corran los reintentos después. */
+    private suspend fun Table.playOut() {
+        val bots = phones.map { HeuristicBot(Profile.entries[it.seat!!]) }; var i = 0
+        while (store.last!!.state.winner == null && i++ < 40_000) {
+            now += 500; room.tick(); tv.drain()
+            for (p in phones) if (store.last!!.state.winner == null) bots[p.seat!!].choose(store.last!!.state.toPrivatePlayerState(p.seat), true)?.let { room.cmd(p, it) }
+        }
+        assertNotNull(store.last!!.state.winner)
+    }
+
+    @Test fun `el resultado de una mesa mixta se guarda una sola vez`() = runBlocking<Unit> {
+        val t = table(2) { if (it == 0) "ana" else null }; t.playOut()
+        val end = store.last!!.state
+        repeat(3) { now += 60_000; t.room.settle() }
+        val m = results.single()
+        assertEquals(listOf(SeatKind.PROFILE, SeatKind.GUEST, SeatKind.BOT, SeatKind.BOT), m.seats.map { it.kind })
+        assertEquals(listOf("ana", null, null, null), m.seats.map { it.profileId })
+        assertEquals(end.winner, m.seats.single { it.won }.seat)
+        assertEquals((0..3).map { end.totalPoints(it) }, m.seats.map { it.points })
+        assertEquals(end.turn, m.seats.sumOf { it.turns }) // el que gana también jugó su turno
+        assertEquals(listOf(0, 0, m.seats[2].turns, m.seats[3].turns), m.seats.map { it.botTurns })
+        assertTrue(store.last!!.pending.isEmpty())
+    }
+
+    @Test fun `si la base falla el resultado espera, aun con otra partida empezada`() = runBlocking<Unit> {
+        dbBroken = true
+        val t = table(1) { "ana" }; t.playOut()
+        now += 60_000; t.room.settle()
+        val first = store.last!!; assertEquals(first.matchId, first.pending.single().matchId)
+        assertNull(t.room.code(t.tv, Rematch))
+        val again = store.last!!
+        assertEquals(first.pending, again.pending); assertNotEquals(first.matchId, again.matchId)
+        assertTrue(again.seats.all { it.turns == 0 && it.botTurns == 0 })
+        dbBroken = false; now += 60_000; t.room.settle()
+        assertEquals(first.pending, results); assertTrue(store.last!!.pending.isEmpty())
+    }
+
+    @Test fun `X13 y las mesas sin perfiles no dejan resultado`() = runBlocking<Unit> {
+        table(1) { "ana" }.room.let { it.finish(); now += 60_000; it.settle() }
+        assertTrue(store.last!!.pending.isEmpty())
+        table(1).let { it.playOut(); now += 60_000; it.room.settle() }
+        assertTrue(results.isEmpty())
+    }
+
+    @Test fun `un turno que termina un bot en lugar de la persona se anota`() = runBlocking<Unit> {
+        val t = table(2) { "p$it" }
+        assertNull(t.room.code(t.tv, SeatToBot(0)))
+        val me = HeuristicBot(Profile.entries[1]); var i = 0
+        while (store.last!!.state.turn < 6 && i++ < 5_000) {
+            now += 500; t.room.tick()
+            me.choose(store.last!!.state.toPrivatePlayerState(1), true)?.let { t.room.cmd(t.phones[1], it) }
+        }
+        val (a, b) = store.last!!.seats
+        assertTrue(a.turns > 0 && b.turns > 0); assertEquals(a.turns to 0, a.botTurns to b.botTurns)
+    }
+
+    @Test fun `un perfil ocupa un solo asiento`() = runBlocking<Unit> {
+        val r = room(); assertNotNull(r.join("Ana", "ana"))
+        assertFailsWith<NameSeated> { r.join("ANA", "ana") }
+        assertNotNull(r.join("Ana")) // un invitado puede llamarse igual
+    }
+
+    @Test fun `al arrancar se guardan los resultados que quedaron pendientes`() = runBlocking<Unit> {
+        val due = MatchResult("m1", "", listOf(SeatResult(0, SeatKind.PROFILE, "ana", 10, true, 9, 0)))
+        store.last = save { it.copy(started = true, matchId = "m1", pending = listOf(due), state = it.state.copy(phase = Phase.GAME_OVER, winner = 0)) }
+        val lobby = Lobby(store, cfg, { if (dbBroken) throw IOException("sin base"); results += it }) { now }
+        dbBroken = true; lobby.restore(); assertEquals(listOf(due), store.last!!.pending)
+        dbBroken = false; lobby.restore(); assertEquals(listOf(due), results); assertTrue(store.last!!.pending.isEmpty())
+    }
+
+    @Test fun `un resultado pendiente se guarda aunque se haya abierto otra partida`() = runBlocking<Unit> {
+        val saves = HashMap<String, SaveFile>()
+        val many = object : GameStore {
+            override fun save(snapshot: SaveFile) { saves[snapshot.gameId] = snapshot }
+            override fun load(gameId: String) = saves[gameId]
+            override fun list() = saves.keys.toList()
+        }
+        val due = MatchResult("m1", "", listOf(SeatResult(0, SeatKind.PROFILE, "ana", 10, true, 9, 0)))
+        saves["g"] = save { it.copy(started = true, pending = listOf(due)) }
+        val lobby = Lobby(many, cfg, { if (dbBroken) throw IOException("sin base"); results += it }) { now }
+        dbBroken = true; lobby.open("g", true); lobby.create(true)
+        now += 60_000; lobby.settle(); assertEquals(listOf(due), saves["g"]!!.pending)
+        dbBroken = false; now += 60_000; lobby.settle()
+        assertEquals(listOf(due), results); assertTrue(saves["g"]!!.pending.isEmpty())
+    }
+
+    @Test fun `una base lenta no frena la partida`() = runBlocking<Unit> {
+        val go = java.util.concurrent.CountDownLatch(1); val entered = CompletableDeferred<Unit>()
+        val due = MatchResult("m1", "", emptyList())
+        val r = GameRoom(save { it.copy(pending = listOf(due)) }, store, cfg, { entered.complete(Unit); go.await(4, java.util.concurrent.TimeUnit.SECONDS) }) { now }
+        val slow = launch(Dispatchers.Default) { r.settle() }; entered.await()
+        withTimeout(2_000) { r.tick(); assertNotNull(r.join("Ana")) }
+        go.countDown(); slow.join(); assertTrue(store.last!!.pending.isEmpty()); assertEquals("Ana", store.last!!.seats[0].name)
     }
 }

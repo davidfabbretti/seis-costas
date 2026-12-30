@@ -1,6 +1,7 @@
 package ar.seiscostas.server
 
 import ar.seiscostas.persistence.FileGameStore
+import ar.seiscostas.profiles.*
 import ar.seiscostas.protocol.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.json
@@ -17,17 +18,19 @@ import io.nayuki.qrcodegen.QrCode
 import kotlinx.coroutines.*
 import kotlinx.serialization.Serializable
 import org.slf4j.LoggerFactory
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 
 @Serializable data class PairRequest(val code: String)
 @Serializable data class PairResponse(val tvToken: String)
 @Serializable data class GameRequest(val resume: String? = null, val replace: Boolean = false)
 @Serializable data class GameResponse(val gameId: String, val joinCode: String, val joinUrl: String, val qr: List<String>)
-@Serializable data class JoinRequest(val joinCode: String, val name: String)
+/** Con [guest] en false, [name] es un perfil: la primera vez hay que repetir el pedido con [confirmed]. */
+@Serializable data class JoinRequest(val joinCode: String, val name: String, val guest: Boolean = true, val confirmed: Boolean = false)
 @Serializable data class JoinResponse(val gameId: String, val playerId: PlayerId, val playerToken: String)
 /** Para que una app reconozca que la dirección es de un servidor de Seis Costas. */
 @Serializable data class InfoResponse(val app: String, val protocol: Int)
-@Serializable data class ErrorResponse(val code: String)
+@Serializable data class ErrorResponse(val code: String, val name: String? = null, val games: Int? = null)
 
 fun main() {
     val cfg = Config.fromEnv(System.getenv())
@@ -48,12 +51,19 @@ private suspend inline fun <reified T : Any> ApplicationCall.body(): T? {
 }
 
 fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeMillis) {
+    val profiles: ProfileStore = SqliteProfileStore(cfg.dataDir)
     val store = FileGameStore(cfg.dataDir.resolve("games"))
     val tokens = TvTokens(cfg.dataDir)
-    val lobby = Lobby(store, cfg, clock)
+    val lobby = Lobby(store, cfg, profiles::record, clock)
     val attempts = Attempts(clock = clock)
     runBlocking(Dispatchers.IO) { lobby.restore() }
     launch(Dispatchers.Default) { lobby.run() }
+    launch(Dispatchers.IO) {
+        while (true) {
+            try { profiles.backup() } catch (e: Exception) { log.error("No se pudo respaldar la base de perfiles", e) }
+            delay(24.hours)
+        }
+    }
 
     install(ContentNegotiation) { json(ProtocolJson) }
     install(WebSockets) {
@@ -124,10 +134,25 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
         post("/api/join") {
             val req = call.body<JoinRequest>() ?: return@post
             val name = req.name.filter { !it.isISOControl() }.trim()
-            if (name.isEmpty() || name.length > 16) return@post call.fail(HttpStatusCode.BadRequest, "BAD_NAME")
+            if (name.isEmpty() || name.length > 16 || !req.guest && nameKey(name).isEmpty()) return@post call.fail(HttpStatusCode.BadRequest, "BAD_NAME")
             val room = lobby.room
             if (!call.guess { room != null && Secrets.same(req.joinCode.trim().uppercase(), room.joinCode) }) return@post
-            val j = room!!.join(name) ?: return@post call.fail(HttpStatusCode.Conflict, "NO_SEAT")
+            suspend fun conflict(e: ErrorResponse) = call.respond(HttpStatusCode.Conflict, e)
+            val profile = if (req.guest) null else {
+                if (!room!!.hasRoom()) return@post conflict(ErrorResponse("NO_SEAT")) // sin lugar no se crea el perfil
+                val p = try {
+                    withContext(Dispatchers.IO) { profiles.find(name) ?: if (req.confirmed) profiles.findOrCreate(name.replace(Regex("\\s+"), " ")) else null }
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    call.application.log.error("No se puede usar la base de perfiles", e)
+                    return@post conflict(ErrorResponse("PROFILES_UNAVAILABLE"))
+                } ?: return@post conflict(ErrorResponse("NAME_NEW"))
+                if (room.hasProfile(p.id)) return@post conflict(ErrorResponse("NAME_SEATED"))
+                if (!req.confirmed) return@post conflict(ErrorResponse("NAME_KNOWN", p.name, p.games))
+                p
+            }
+            val j = try { room!!.join(profile?.name ?: name, profile?.id) } catch (e: NameSeated) { return@post conflict(ErrorResponse("NAME_SEATED")) }
+                ?: return@post conflict(ErrorResponse("NO_SEAT"))
             call.respond(JoinResponse(room.gameId, j.seat, j.token))
         }
 

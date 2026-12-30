@@ -3,9 +3,7 @@ package ar.seiscostas.server
 import ar.seiscostas.ai.HeuristicBot
 import ar.seiscostas.ai.Profile
 import ar.seiscostas.engine.*
-import ar.seiscostas.persistence.GameStore
-import ar.seiscostas.persistence.SaveFile
-import ar.seiscostas.persistence.Seat
+import ar.seiscostas.persistence.*
 import ar.seiscostas.protocol.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -29,10 +27,20 @@ class Client(val seat: PlayerId?) {
     }
 }
 
+/** Cada cuánto se reintenta pasar un resultado a la base de perfiles. */
+internal const val RETRY_MS = 30_000L
+
+/** Ese perfil ya ocupa un asiento de la partida. */
+class NameSeated : Exception()
+
 /**
  * Una partida. Todo cambio pasa por [change]: aplicar, guardar y recién entonces difundir.
+ * [record] pasa un resultado a la base de perfiles; si falla, queda pendiente en el guardado y se reintenta.
  */
-class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Config, private val clock: () -> Long) {
+class GameRoom(
+    save: SaveFile, private val store: GameStore, private val cfg: Config,
+    private val record: (MatchResult) -> Unit, private val clock: () -> Long,
+) {
     private class SeatState(var info: Seat, val bot: HeuristicBot) {
         var client: Client? = null
         var takeover = false
@@ -49,6 +57,9 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
     @Volatile private var state = save.state
     private var rev = save.rev
     private var started = save.started
+    private var matchId = save.matchId ?: if (save.started) Secrets.code(20) else null
+    @Volatile private var pending = save.pending
+    @Volatile private var nextFlushAt = 0L
     private var closed = false // se abrió otra partida: esta ya no cambia ni se guarda
     private var paused = save.started && save.state.phase != Phase.GAME_OVER // tras reiniciar vuelve en pausa
     private val seats = save.seats.map { SeatState(it, HeuristicBot(Profile.entries[it.id % Profile.entries.size])) }
@@ -68,17 +79,22 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
 
     class Joined(val seat: PlayerId, val token: String)
 
-    /** null si la partida empezó, está llena o se cerró. */
-    suspend fun join(name: String): Joined? = change {
+    /** null si la partida empezó, está llena o se cerró. Sin [profileId] entra como invitado. */
+    suspend fun join(name: String, profileId: String? = null): Joined? = change {
         val s = seats.firstOrNull { it.vacant }?.takeIf { !started && !closed } ?: return@change null
+        if (profileId != null && seated(profileId)) throw NameSeated()
         val token = Secrets.token()
         val old = s.info
-        s.info = old.copy(name = name, tokenHash = Secrets.hash(token))
+        s.info = old.copy(name = name, tokenHash = Secrets.hash(token), profileId = profileId)
         try { persist() } catch (e: Exception) { s.info = old; throw e }
         s.disconnectedAt = clock()
         broadcast()
         Joined(old.id, token)
     }
+
+    private fun seated(profileId: String) = seats.any { it.info.profileId == profileId }
+    suspend fun hasProfile(profileId: String) = lock.withLock { seated(profileId) }
+    suspend fun hasRoom() = lock.withLock { !started && !closed && seats.any { it.vacant } }
 
     suspend fun seatFor(token: String): PlayerId? = lock.withLock {
         val h = Secrets.hash(token)
@@ -144,7 +160,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
                     !started -> EngineResult.Rejected("NOT_STARTED")
                     paused -> EngineResult.Rejected("PAUSED")
                     seats[c.seat].takeover -> EngineResult.Rejected("SEAT_TAKEN_BY_BOT")
-                    else -> play(c.seat, a)
+                    else -> play(c.seat, a, byBot = false)
                 }
                 is TableAction -> if (c.seat != null) EngineResult.Rejected("TV_ONLY") else table(a)
             }
@@ -162,11 +178,14 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
         if (refusal == null) broadcast(bump = false)
     }
 
-    private suspend fun play(p: PlayerId, a: PlayerAction): EngineResult.Rejected? =
+    private suspend fun play(p: PlayerId, a: PlayerAction, byBot: Boolean): EngineResult.Rejected? =
         when (val r = GameEngine.apply(state, p, a)) {
             is EngineResult.Rejected -> r
             is EngineResult.Ok -> {
-                persist(r.state)
+                val infos = afterTurn(r.state, byBot)
+                val due = pending + listOfNotNull(resultOf(r.state, infos))
+                persist(r.state, infos = infos, due = due)
+                infos.forEach { seats[it.id].info = it }; pending = due
                 val now = clock()
                 if (r.state.phase != Phase.DISCARD) discardUntil = null
                 else if (state.phase != Phase.DISCARD) discardUntil = now + cfg.discardMs
@@ -176,6 +195,41 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
                 null
             }
         }
+
+    /** Los asientos con el turno contado, si [next] lo terminó: pasó al siguiente o alguien ganó. */
+    private fun afterTurn(next: GameState, byBot: Boolean): List<Seat> {
+        val ended = state.turn > 0 && (next.turn > state.turn || next.winner != null)
+        return seats.map { it.info }.map { if (ended && it.id == state.active) it.copy(turns = it.turns + 1, botTurns = it.botTurns + if (byBot) 1 else 0) else it }
+    }
+
+    /** null si no hay ganador (X13) o nadie en la mesa tiene perfil. */
+    private fun resultOf(end: GameState, infos: List<Seat>): MatchResult? {
+        val id = matchId
+        if (id == null || end.winner == null || infos.all { it.profileId == null }) return null
+        return MatchResult(id, Instant.ofEpochMilli(clock()).toString(), infos.map {
+            val kind = if (it.isBot) SeatKind.BOT else if (it.profileId != null) SeatKind.PROFILE else SeatKind.GUEST
+            SeatResult(it.id, kind, it.profileId, end.totalPoints(it.id), end.winner == it.id, it.turns, it.botTurns)
+        })
+    }
+
+    val owes get() = pending.isNotEmpty()
+
+    /** Pasa los resultados pendientes a la base. No toma el candado ni va en [tick]: si la base demora, la partida sigue. */
+    suspend fun settle() {
+        if (!owes || clock() < nextFlushAt) return
+        nextFlushAt = clock() + RETRY_MS
+        val done = withContext(Dispatchers.IO) {
+            pending.filter { r ->
+                try { record(r); true } catch (e: Exception) { log.warn("No se pudo guardar el resultado {}; se reintenta: {}", r.matchId, e.message); false }
+            }
+        }
+        if (done.isEmpty()) return
+        change {
+            pending = pending - done.toSet()
+            // Si esto falla, en el disco sigue pendiente y al arrancar se repite, sin contarse dos veces.
+            if (!closed) try { persist(); rev++ } catch (e: java.io.IOException) { log.warn("No se pudo quitar un resultado ya guardado", e) }
+        }
+    }
 
     private suspend fun table(a: TableAction): EngineResult.Rejected? {
         when (a) {
@@ -193,8 +247,9 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
                 if (seats.any { it.vacant }) return EngineResult.Rejected("SEATS_EMPTY")
                 if (waiting) return PHONE_REQUIRED
                 val named = state.copy(players = state.players.map { it.copy(name = seats[it.id].info.name) })
-                persist(named, true)
-                state = named; started = true; resume()
+                val id = Secrets.code(20)
+                persist(named, true, id = id)
+                state = named; started = true; matchId = id; resume()
             }
             Pause -> { if (!started) return EngineResult.Rejected("NOT_STARTED"); paused = true }
             Resume -> { if (!started) return EngineResult.Rejected("NOT_STARTED"); resume() }
@@ -208,8 +263,10 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
                 if (!started || !over) return EngineResult.Rejected("WRONG_PHASE")
                 if (waiting) return PHONE_REQUIRED
                 val fresh = GameEngine.newGame(seats.map { it.info.name }, Secrets.seed())
-                persist(fresh)
-                state = fresh; discardUntil = null; resume()
+                val id = Secrets.code(20); val infos = seats.map { it.info.copy(turns = 0, botTurns = 0) }
+                persist(fresh, infos = infos, id = id)
+                infos.forEach { seats[it.id].info = it }
+                state = fresh; matchId = id; discardUntil = null; resume()
             }
         }
         return null
@@ -224,10 +281,13 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
         nextBotAt = now + cfg.botDelayMs
     }
 
-    private suspend fun persist(s: GameState = state, isStarted: Boolean = started) {
+    private suspend fun persist(
+        s: GameState = state, isStarted: Boolean = started, infos: List<Seat> = seats.map { it.info },
+        id: String? = matchId, due: List<MatchResult> = pending,
+    ) {
         val file = SaveFile(
             gameId = gameId, rev = rev + 1, savedAt = Instant.ofEpochMilli(clock()).toString(),
-            seats = seats.map { it.info }, state = s, joinCode = joinCode, started = isStarted,
+            seats = infos, state = s, joinCode = joinCode, started = isStarted, matchId = id, pending = due,
         )
         withContext(Dispatchers.IO) { store.save(file) }
     }
@@ -257,7 +317,7 @@ class GameRoom(save: SaveFile, private val store: GameStore, private val cfg: Co
 
     private suspend fun botPlays(p: PlayerId, waited: Boolean): Boolean {
         val a = seats[p].bot.choose(state.toPrivatePlayerState(p), waited) ?: return false
-        val r = play(p, a) ?: return true
+        val r = play(p, a, byBot = true) ?: return true
         log.error("El bot {} eligió una acción inválida: {} → {}", p, a, r.code)
         nextBotAt = clock() + 5_000
         return false

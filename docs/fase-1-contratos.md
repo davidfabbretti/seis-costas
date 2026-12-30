@@ -8,7 +8,8 @@ Los IDs entre paréntesis remiten a `reglas-motor.md`; los nombres, a `identidad
 | `:core-protocol` | Vocabulario, acciones, mensajes y vistas serializables. Kotlin puro | — | 1 |
 | `:core-engine` | Reglas, tablero, estados y proyección de vistas. Kotlin puro | protocol | 1 |
 | `:core-ai` | Bots | engine | 2 |
-| `:core-persistence` | Autoguardado | engine | 1 |
+| `:core-persistence` | Autoguardado y formato de los resultados | engine | 1 |
+| `:core-profiles` | Perfiles y resultados en SQLite | persistence | 1 |
 | `:server-app` | Ktor, sesiones, proyecciones, web estática | todos los `core` | 1 |
 | `web-client/` | Páginas de la TV (`tv.*`) y del celular (`phone.js`), con tablero y conexión compartidos. Sin CDN | protocolo JSON | 3, 4, 5 |
 
@@ -72,7 +73,7 @@ interface GameStore {
 | `GET /api/games` | La TV lista las partidas guardadas. `live` marca la que está abierta en alguna pantalla; el menú consulta cada 3 s |
 | `POST /api/games` | La TV crea, o reanuda con `resume` → `gameId`, `joinUrl`, `qr` (filas de 0 y 1). Si otra partida está abierta en alguna pantalla responde 409 `GAME_LIVE`, salvo con `"replace":true` |
 | `POST /api/games/{gameId}/end` | La TV termina una partida sin ganador (X13), esté abierta o guardada. Repetirlo no cambia nada |
-| `POST /api/join` | `joinCode` y `name` → `gameId`, `playerId`, `playerToken` |
+| `POST /api/join` | `joinCode`, `name`, `guest` (por defecto `true`) y `confirmed` (por defecto `false`) → `gameId`, `playerId`, `playerToken`. Ver sección 12 |
 | `GET /j/{joinCode}` | Página del celular (destino del QR) |
 | `GET /tv` | Página de la TV |
 | `GET /instrucciones` | Cómo se juega |
@@ -137,12 +138,13 @@ Del servidor al cliente:
 
 ## 8. Autoguardado
 ```json
-{"schemaVersion":1,"gameId":"g1","rev":143,"savedAt":"2026-12-29T15:35:00Z","joinCode":"ABC234","started":true,"seats":[],"state":{}}
+{"schemaVersion":2,"gameId":"g1","rev":143,"savedAt":"2026-12-29T15:35:00Z","joinCode":"ABC234","started":true,"seats":[],"state":{},"matchId":"…","pending":[]}
 ```
 - `/data/games/{gameId}.json`, en un volumen de Docker.
 - Escribir temporal en la misma carpeta, sincronizar a disco, conservar el anterior como `.bak` y reemplazar de forma atómica.
 - Al cargar: validar esquema, migrar y verificar invariantes (19 cartas por recurso, piezas por jugador). Si falla, se aparta como `.corrupt` y se prueba `.bak`. Un esquema más nuevo que el conocido se rechaza sin tocar el archivo.
 - Tras reiniciar, la partida vuelve en pausa.
+- El esquema 2 agrega `matchId`, `pending` y, por asiento, `profileId`, `turns` y `botTurns` (sección 12). Los del esquema 1 se cargan con sus asientos como invitados.
 
 ## 9. Plazos (configurables)
 | Situación | Plazo | Resultado |
@@ -179,3 +181,19 @@ Una sola instancia por volumen: la partida activa vive en memoria. Despliegue: `
 | 7 | Integración | usuario | Cuatro celulares y una TV terminan una partida con cortes de red |
 
 5 y 6 pueden avanzar en paralelo con estados de ejemplo una vez entregado el orden 1.
+
+## 12. Perfiles y resultados
+- El nombre es el perfil. Se compara sin mayúsculas, tildes ni espacios repetidos (la ñ se distingue) y se muestra como se escribió la primera vez. Los bots y los invitados no tienen perfil.
+- Con `guest: false`, `POST /api/join` primero valida `joinCode` y después puede responder 409:
+
+| Código | Significado |
+|---|---|
+| `NAME_NEW` | No existe; con `confirmed: true` se crea |
+| `NAME_KNOWN` | Existe; trae `name` y `games` (partidas jugadas). Con `confirmed: true` se usa |
+| `NAME_SEATED` | Ese perfil ya ocupa un asiento. El nombre nunca recupera un asiento: solo `playerToken` |
+| `PROFILES_UNAVAILABLE` | La base no responde; se puede entrar como invitado |
+
+- **Resultado:** al terminar con ganador, si hay al menos un perfil en la mesa: `matchId`, fecha y, por asiento, `kind` (`PROFILE`, `GUEST`, `BOT`), perfil, puntos totales, si ganó, `turns` y `botTurns`. Un turno cuenta para el bot si el bot lo terminó. X13 no genera resultado.
+- `matchId` cambia al empezar y en cada `REMATCH`.
+- El resultado se guarda en `pending` en la misma escritura que termina la partida; después pasa a SQLite y se quita. Si falla, se reintenta cada 30 s y al arrancar. Repetir un `matchId` no cambia nada.
+- **Base:** `/data/perfiles.db`; copia diaria en `/data/respaldo/perfiles.db`. Si a la base le faltan perfiles que están en la copia, la copia se aparta como `perfiles-anterior-*.db` y no se pisa. Si falla, las partidas siguen.

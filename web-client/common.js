@@ -26,7 +26,8 @@ const ERRORS = {
   OFFER_ALREADY_OPEN: 'Ya tenés una oferta abierta.', EMPTY_SIDE: 'La oferta tiene que incluir recursos de ambos lados.', SAME_RESOURCE: 'No puede ser el mismo recurso de ambos lados.',
   PAUSED: 'La partida está en pausa.', STORAGE_ERROR: 'El servidor no pudo guardar. Probá de nuevo.', SEAT_TAKEN_BY_BOT: 'Un bot tiene tu asiento.',
   SEATS_EMPTY: 'Faltan ocupar asientos.', PHONE_REQUIRED: 'Tiene que haber al menos un celular jugando.', BAD_CODE: 'El código no es correcto.', TOO_MANY_ATTEMPTS: 'Demasiados intentos. Esperá un minuto.',
-  NO_SEAT: 'La partida ya empezó o está completa.', BAD_NAME: 'Escribí un nombre de hasta 16 letras.', CANNOT_OPEN: 'No se pudo abrir la partida.',
+  NO_SEAT: 'La partida ya empezó o está completa.', BAD_NAME: 'Escribí un nombre de hasta 16 letras.', NAME_SEATED: 'Ese nombre ya está en esta partida. Usá otro.',
+  PROFILES_UNAVAILABLE: 'Ahora no se pueden usar perfiles. Podés jugar como invitado.', CANNOT_OPEN: 'No se pudo abrir la partida.',
   GAME_LIVE: 'Ya hay una partida abierta.', CANNOT_END: 'No se pudo terminar la partida.', NOT_FOUND: 'Esa partida ya no está disponible.',
 }
 export const errorText = c => ERRORS[c] ?? `No se pudo completar (${c}).`
@@ -64,7 +65,7 @@ export async function api(path, body, token) {
     r = await fetch(path, { method: body ? 'POST' : 'GET', body: body && JSON.stringify(body), headers: { 'content-type': 'application/json', ...(token && { authorization: 'Bearer ' + token }) } })
   } catch { throw { code: 'OFFLINE', message: 'No hay conexión con el servidor.' } }
   const data = await r.json().catch(() => ({}))
-  if (!r.ok) throw { code: data.code, status: r.status, message: errorText(data.code) }
+  if (!r.ok) throw { ...data, status: r.status, message: errorText(data.code) }
   return data
 }
 export const storage = {

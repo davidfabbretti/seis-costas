@@ -7,6 +7,7 @@ val ktor = "3.6.3"
 dependencies {
     implementation(project(":core-ai"))
     implementation(project(":core-persistence"))
+    implementation(project(":core-profiles"))
     implementation("io.ktor:ktor-server-cio:$ktor")
     implementation("io.ktor:ktor-server-websockets:$ktor")
     implementation("io.ktor:ktor-server-content-negotiation:$ktor")

@@ -12,16 +12,26 @@ import java.nio.file.StandardCopyOption.REPLACE_EXISTING
 import java.nio.file.StandardOpenOption.*
 import kotlin.io.path.*
 
-const val SCHEMA_VERSION = 1
+const val SCHEMA_VERSION = 2
 
 @Serializable
-data class Seat(val id: PlayerId, val name: String, val isBot: Boolean, val tokenHash: String? = null)
+data class Seat(
+    val id: PlayerId, val name: String, val isBot: Boolean, val tokenHash: String? = null,
+    /** null: invitado o bot. */
+    val profileId: String? = null,
+    /** Turnos terminados en esta partida y cuántos de ellos terminó un bot. */
+    val turns: Int = 0, val botTurns: Int = 0,
+)
 
 @Serializable
 data class SaveFile(
     val schemaVersion: Int = SCHEMA_VERSION, val gameId: String, val rev: Long, val savedAt: String,
     val seats: List<Seat>, val state: GameState,
     val joinCode: String = "", val started: Boolean = true,
+    /** Identifica cada partida jugada: `gameId` se conserva en la revancha. null si todavía no empezó. */
+    val matchId: String? = null,
+    /** Resultados que todavía no pasaron a la base de perfiles. */
+    val pending: List<MatchResult> = emptyList(),
 )
 
 class InvalidSaveException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -42,7 +52,9 @@ class FileGameStore(private val dir: Path) : GameStore {
     init { dir.createDirectories() }
 
     /** Paso N: lleva un documento del esquema N al N + 1. */
-    private val migrations: Map<Int, (JsonObject) -> JsonObject> = emptyMap()
+    private val migrations: Map<Int, (JsonObject) -> JsonObject> = mapOf(
+        1 to { it }, // el 2 solo agrega campos opcionales
+    )
 
     private fun file(id: String, ext: String = "json"): Path {
         require(ID.matches(id)) { "gameId inválido" } // también impide salir de la carpeta

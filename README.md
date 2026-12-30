@@ -13,6 +13,7 @@ Cuatro familias de fareros se reparten un archipiélago cubierto por una bruma q
 - La partida se guarda sola y se puede reanudar después de apagar el servidor.
 - Desde la TV se puede terminar una partida sin completarla: queda sin ganador.
 - Al terminar, la TV muestra quién ganó y ofrece otra partida con la misma mesa, sin volver a escanear, o ir al menú.
+- Cada nombre es un perfil que se conserva entre partidas y guarda sus resultados. También se puede jugar como invitado.
 - Las instrucciones del juego están en `/instrucciones`, en el menú de la TV y en «Ayuda» en el celular.
 - Funciona sin internet dentro de la red de casa.
 
@@ -42,6 +43,7 @@ Un servidor central tiene la única copia de la partida y valida cada jugada. La
 | `core-engine` | Reglas, en Kotlin puro |
 | `core-ai` | Bots |
 | `core-persistence` | Guardado de partidas |
+| `core-profiles` | Perfiles y resultados, en SQLite |
 | `server-app` | Servidor Ktor |
 | `web-client` | Páginas de la TV y del celular, en JavaScript sin framework |
 | `tools` | Pruebas de punta a punta |
