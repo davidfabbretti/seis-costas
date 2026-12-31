@@ -267,6 +267,10 @@ await built(0); await tv.until(`document.querySelector('#fx .clip.on')`, 'clip p
 await tv.ev(`window.pressed=0;addEventListener('click',()=>pressed++,{once:true})`)
 for (const type of ['keyDown', 'keyUp']) await tv.cdp('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined })
 if (await tv.ev(`return !!document.querySelector('#fx .clip')||pressed>0`)) problems.push('La tecla no saltea el clip o aprieta un botón')
+// Ya se apretó una tecla de verdad: el navegador permite el sonido.
+await built(0); await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>.5`, 'clip con sonido')
+if (!await tv.ev(`const v=document.querySelector('#fx .clip video');return !v.muted&&v.volume===1&&v.webkitAudioDecodedByteCount>0`)) problems.push('El clip no suena')
+await tv.ev('fxm.dropClip()')
 // Victoria: primero el video del ganador, después el cartel; el panel del final espera a los dos. Salteado o terminado, el cartel sale igual.
 const wins = p => tv.ev(`const v=(phase,log)=>({phase,turn:5,activePlayerId:${p},dice:[],log,players:['Ana','Marea','Coral','Bruno'].map((name,id)=>({id,name,publicPoints:2})),board:{hexes:[],vertices:[],edges:[],mistHexId:0}});fxm.play(v('BUILD',[]),v('GAME_OVER',[{turn:5,kind:'WIN',actor:${p},amount:10}]))`)
 for (const p of [0, 1, 2, 3]) {

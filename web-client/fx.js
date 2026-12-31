@@ -118,11 +118,12 @@ function showClip(src, icon, text, then) {
   const v = h('video', { src: '/assets/' + src, preload: 'auto', playsinline: true }), el = h('div', { class: 'clip' }, v, h('p', {}, icon, h('b', {}, text)))
   const drop = () => { if (clip === el) endClip() }
   const leave = () => { if (clip === el) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = drop }
-  v.muted = true // sin esto los navegadores no lo arrancan solo
   v.addEventListener('playing', () => { el.classList.add('on'); setTimeout(drop, 8000) }, { once: true }) // red de seguridad si se cuelga a mitad
   v.addEventListener('ended', leave); v.addEventListener('error', drop)
   setTimeout(() => el.classList.contains('on') || drop(), CLIP_WAIT)
-  after = then; layer.append(clip = el); v.play()?.catch(drop)
+  after = then; layer.append(clip = el)
+  // Con sonido. La app de Android TV lo permite siempre; un navegador, recién después de una tecla o un toque: si lo bloquea, va mudo.
+  v.play()?.catch(e => { if (e.name !== 'NotAllowedError' || clip !== el) return drop(); v.muted = true; v.play().catch(drop) })
 }
 for (const t of ['keydown', 'click']) addEventListener(t, e => { if (clip?.classList.contains('on')) { e.preventDefault(); e.stopImmediatePropagation(); endClip() } }, { capture: true })
 function confetti(color) {

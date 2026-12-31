@@ -58,10 +58,10 @@ Edit this exact photograph. Keep the camera, framing, shapes, lights, islets, ro
 Si la conversación ya tiene varias fotos, empezar con «Go back to the photograph with ...» para indicar cuál.
 
 ## 5. Video (Gemini, «Crear vídeo»)
-Adjuntar la foto inicial y la final, en ese orden. 16:9. La app de Gemini no tiene ajuste de duración y hasta ahora entregó siempre 10 segundos: se insiste al principio del prompt, se pide que la acción termine en los primeros 3 y, si hace falta, se recorta. Sin sonido, por pedido del usuario. Los textos son cortos a propósito: con el video de bienvenida Gemini rechazó uno largo.
+Adjuntar la foto inicial y la final, en ese orden. 16:9. La app de Gemini no tiene ajuste de duración y hasta ahora entregó siempre 10 segundos: se insiste al principio del prompt, se pide que la acción termine en los primeros 3 y, si hace falta, se recorta. El sonido se conserva (pedido del usuario del 2026-12-31, después de escuchar los primeros): se recorta junto con la imagen, se empareja el volumen con `loudnorm=I=-20:TP=-2` y se apaga en el último medio segundo. Los textos son cortos a propósito: con el video de bienvenida Gemini rechazó uno largo.
 
 ```text
-Create a video that is exactly 4 seconds long. Duration: 4 seconds, not longer. Silent video: no audio, no music, no sound effects.
+Create a video that is exactly 4 seconds long. Duration: 4 seconds, not longer. Natural sound effects of the scene, no music, no voices.
 Smooth transition from the first image to the second image. Realistic night seascape, locked-off camera, one continuous shot. {ACTION} The whole transformation is fast and is completely finished within the first 3 seconds; after that the final image holds still. Gentle waves. No text, no people, no camera movement, no cuts.
 ```
 
@@ -142,3 +142,4 @@ Las fotos (`fotos/`) y los videos originales (`clips/`) no se suben al repositor
 - 2026-12-31: **victoria completa en los cuatro colores**, fotos y videos. En la TV va primero el video, después el cartel con papelitos y al final el panel. Recortes de 3,7 s, sin acelerar, desde el segundo 0,4 (ámbar), 0,6 (magenta), 0 (turquesa) y 0,4 (hueso).
 - Duración: aun pidiendo «exactamente 4 segundos» al principio, Gemini entregó 10. Se recorta siempre.
 - Cuota de Gemini Plus: varía. Dos tandas se cortaron después de dos videos y la de la victoria dejó hacer los cuatro seguidos. Las fotos no la gastaron.
+- 2026-12-31: fotos de `travesia` y `guardia` completas (ocho y ocho). Faltan sus ocho videos; la cuota vuelve ese día a las 17:15. En `travesia`, la luz de los faroles y sus reflejos también toman el color del jugador, porque las pasarelas se ven chicas: al pedir el video, nombrar los faroles con ese color.
