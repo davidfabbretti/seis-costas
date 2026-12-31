@@ -10,7 +10,7 @@ if (await fetch(`http://127.0.0.1:${port}/json/version`).then(() => true, () => 
 const chrome = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' })
 const end = c => { chrome.once('exit', () => { try { rmSync(profile, { recursive: true, force: true, maxRetries: 5 }) } catch {} process.exit(c) }); chrome.kill() }
 process.on('exit', () => chrome.kill('SIGKILL')) // tampoco queda abierto si algo falla
-setTimeout(() => { console.error('FALLA: se agotó el tiempo'); end(1) }, 170_000)
+setTimeout(() => { console.error('FALLA: se agotó el tiempo'); end(1) }, 200_000)
 process.on('unhandledRejection', e => { console.error('FALLA:', e); end(1) })
 const errors = []
 async function page(url, width, height, mobile, first) {
@@ -253,7 +253,7 @@ const status = await tv.ev(`return document.querySelector('.status').textContent
 await tv.shot('tv-final'); await ph.shot('celular-final')
 const problems = [...new Set(errors)]
 await noteFx() // el celular festeja enseguida; la TV, cuando termina el video del ganador
-await tv.until(`!document.querySelector('#fx .clip')&&document.querySelector('#fx .bit')`, 'festejo en la TV después del video')
+await tv.until(`!document.querySelector('#fx .clip')&&document.querySelector('#fx .bit')`, 'festejo en la TV después del video', 220)
 if (await tv.ev(`return !!document.querySelector('.final')`)) problems.push('El panel del final no espera al festejo')
 await noteFx()
 for (const [k, p] of [['tv', tv], ['celular', ph]]) {
@@ -311,8 +311,8 @@ for (const p of [0, 1, 2, 3]) {
   await wins(p); await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>.1`, 'clip de la victoria del jugador ' + p)
   if (await tv.ev(`return !!document.querySelector('#fx .banner')||!fxm.cheering()`)) problems.push('El cartel del ganador no espera al video')
   if (p < 3) { await tv.ev('fxm.dropClip()'); continue }
-  await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>3`, 'final del clip de la victoria'); await tv.shot('tv-clip-victoria')
-  await tv.until(`!document.querySelector('#fx .clip')&&/¡Ganó Bruno!/.test(document.querySelector('#fx .banner')?.textContent)&&fxm.cheering()`, 'cartel después del video')
+  await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>9`, 'final del clip de la victoria', 200); await tv.shot('tv-clip-victoria')
+  await tv.until(`!document.querySelector('#fx .clip')&&/¡Ganó Bruno!/.test(document.querySelector('#fx .banner')?.textContent)&&fxm.cheering()`, 'cartel después del video', 160)
 }
 await wins(0); await tv.until(`document.querySelector('#fx .clip.on')`, 'clip de la victoria para saltear')
 await tv.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await tv.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })

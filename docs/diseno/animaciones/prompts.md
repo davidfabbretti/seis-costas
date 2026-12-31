@@ -144,3 +144,4 @@ Las fotos (`fotos/`) y los videos originales (`clips/`) no se suben al repositor
 - Cuota de Gemini Plus: varía. Dos tandas se cortaron después de dos videos y la de la victoria dejó hacer los cuatro seguidos. Las fotos no la gastaron.
 - 2026-12-31: fotos de `travesia` y `guardia` completas (ocho y ocho). Faltan sus ocho videos; la cuota vuelve ese día a las 17:15. En `travesia`, la luz de los faroles y sus reflejos también toman el color del jugador, porque las pasarelas se ven chicas: al pedir el video, nombrar los faroles con ese color.
 - 2026-12-31: mientras faltan los videos de `travesia` y `guardia`, la TV muestra un clip mudo de 3,6 s que funde la foto inicial con la final. Al tener el video definitivo se reemplaza `web-client/<evento>-<jugador>.mp4`, sin tocar código.
+- 2026-12-31: la victoria pasa a durar 10 s (pedido del usuario): va el original entero, con sus dos tandas de fuegos.

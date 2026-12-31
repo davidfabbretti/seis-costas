@@ -119,7 +119,7 @@ function showClip(src, icon, text, then) {
   const v = h('video', { src: '/assets/' + src, preload: 'auto', playsinline: true }), el = h('div', { class: 'clip' }, v, h('p', {}, icon, h('b', {}, text)))
   const drop = () => { if (clip === el) endClip() }
   const leave = () => { if (clip === el) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = drop }
-  v.addEventListener('playing', () => { el.classList.add('on'); setTimeout(drop, 8000) }, { once: true }) // red de seguridad si se cuelga a mitad
+  v.addEventListener('playing', () => { el.classList.add('on'); setTimeout(drop, 14000) }, { once: true }) // el más largo dura 10 s; red de seguridad si se cuelga a mitad
   v.addEventListener('ended', leave); v.addEventListener('error', drop)
   setTimeout(() => el.classList.contains('on') || drop(), CLIP_WAIT)
   after = then; layer.append(clip = el)
