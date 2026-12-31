@@ -30,14 +30,15 @@ for (const t of ['keydown', 'click']) addEventListener(t, skip, { capture: true 
 function clip(src, then) {
   const under = videos(), v = h('video', { src: '/assets/' + src, preload: 'auto', playsinline: true, 'aria-hidden': 'true', class: done && 'gone' })
   const fail = () => logoDone.then(() => { if (v.isConnected) { drop(); reveal() } })
-  v.muted = true // sin esto los navegadores no lo arrancan solo
+  v.muted = done // suena solo la entrada; el bucle del menú va mudo
   v.addEventListener('playing', () => { v.classList.remove('gone'); setTimeout(() => under.forEach(x => x.remove()), 1500) }, { once: true })
   v.addEventListener('ended', () => v.isConnected && then(v))
   v.addEventListener('error', fail)
   scene.append(v)
   logoDone.then(() => {
     setTimeout(() => v.currentTime > 0 || fail(), done ? 10_000 : 4000) // red lenta o TV sin video
-    v.play()?.catch(fail)
+    // La app de Android TV permite el sonido; un navegador suele bloquearlo hasta que se toca algo: entonces va mudo.
+    v.play()?.catch(e => { if (e.name !== 'NotAllowedError' || v.muted) return fail(); v.muted = true; v.play().catch(fail) })
   })
   return v
 }

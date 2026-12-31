@@ -67,8 +67,8 @@ for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
 }
 if (!await tv.ev(`return seisCostas.back()&&document.activeElement.id==='ranking'`)) errors.push('Atrás no vuelve del ranking')
 if (await tv.ev(`return !!document.querySelector('#awake')`)) errors.push('El menú impide que la TV descanse')
-// El fondo del menú va y vuelve en bucle. Se acelera: el descanso dura 1 s y los videos corren a 8x.
-const fast = await page(base + '/tv', 960, 540, false, `const st=setTimeout;window.setTimeout=(f,t,...a)=>st(f,t===20000?1000:t,...a);const pl=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){this.playbackRate=8;(window.clips??=[]).push(this.src.split('/').pop());return pl.call(this)}`)
+// El fondo del menú va y vuelve en bucle. Si el navegador bloquea el sonido, el mismo video se intenta dos veces: cuenta una. Se acelera: el descanso dura 1 s y los videos corren a 8x.
+const fast = await page(base + '/tv', 960, 540, false, `const st=setTimeout;window.setTimeout=(f,t,...a)=>st(f,t===20000?1000:t,...a);const pl=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){this.playbackRate=8;const c=window.clips??=[],s=this.src.split('/').pop();if(c.at(-1)!==s)c.push(s);return pl.call(this)}`)
 await fast.until(`window.clips?.length>=5`, 'bucle del fondo', 250)
 if (await fast.ev(`return clips.slice(0,5).join()`) !== 'bienvenida.mp4,regreso.mp4,bienvenida.mp4,regreso.mp4,bienvenida.mp4') errors.push('El fondo no va y vuelve: ' + await fast.ev(`return clips.join()`))
 if (await fast.ev(`return ${hidden}||document.querySelectorAll('#scene video').length>2`)) errors.push('El bucle tapa el menú o acumula videos')
