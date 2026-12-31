@@ -292,6 +292,15 @@ await built(0); await tv.until(`document.querySelector('#fx .clip.on')`, 'clip p
 await tv.ev(`window.pressed=0;addEventListener('click',()=>pressed++,{once:true})`)
 for (const type of ['keyDown', 'keyUp']) await tv.cdp('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined })
 if (await tv.ev(`return !!document.querySelector('#fx .clip')||pressed>0`)) problems.push('La tecla no saltea el clip o aprieta un botón')
+// Logros: el clip de cada jugador y después su cartel.
+for (const [kind, title] of [['GREAT_CROSSING', 'Gran travesía'], ['COAST_GUARD', 'Guardia costera']]) for (const p of [0, 1, 2, 3]) {
+  await tv.ev(`const v=log=>({phase:'BUILD',turn:5,activePlayerId:${p},dice:[],log,players:['Ana','Marea','Coral','Bruno'].map((name,id)=>({id,name,publicPoints:2})),board:{hexes:[],vertices:[],edges:[],mistHexId:0}});fxm.play(v([]),v([{turn:5,kind:'${kind}',actor:${p}}]))`)
+  await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>.1&&/ganó la ${title}/.test(document.querySelector('#fx .clip').textContent)`, `clip de ${title} del jugador ${p}`)
+  if (p < 3) { await tv.ev('fxm.dropClip()'); continue }
+  await tv.until(`document.querySelector('#fx .clip video')?.currentTime>2.6`, 'final del clip de ' + title); await tv.shot('tv-clip-' + kind)
+  await tv.until(`!document.querySelector('#fx .clip')&&/${title}/.test(document.querySelector('#fx .banner')?.textContent)`, 'cartel después del clip de ' + title)
+  await tv.until(`!document.querySelector('#fx .banner')`, 'fin del cartel')
+}
 // Ya se apretó una tecla de verdad: el navegador permite el sonido.
 await built(0); await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>.5`, 'clip con sonido')
 if (!await tv.ev(`const v=document.querySelector('#fx .clip video');return !v.muted&&v.volume===1&&v.webkitAudioDecodedByteCount>0`)) problems.push('El clip no suena')

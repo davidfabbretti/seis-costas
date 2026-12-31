@@ -104,7 +104,8 @@ function nextBanner() {
   setTimeout(() => { showing = false; nextBanner() }, b.ms)
 }
 /** Clips de la TV por suceso y jugador (docs/diseno/animaciones/prompts.md). Donde falta uno queda la animación de siempre. */
-const CLIPS = { LIGHTHOUSE: ['faro-ambar.mp4', 'faro-magenta.mp4', 'faro-turquesa.mp4', 'faro-hueso.mp4'], WIN: ['victoria-ambar.mp4', 'victoria-magenta.mp4', 'victoria-turquesa.mp4', 'victoria-hueso.mp4'] }
+const clips = name => ['ambar', 'magenta', 'turquesa', 'hueso'].map(c => `${name}-${c}.mp4`)
+const CLIPS = { LIGHTHOUSE: clips('faro'), GREAT_CROSSING: clips('travesia'), COAST_GUARD: clips('guardia'), WIN: clips('victoria') }
 const CLIP_WAIT = 2000 // si tarda más en arrancar, la jugada ya pasó y no se muestra
 let clip, after, partyEnd = 0
 /** Lo saca sin seguir con lo que venía después. */
@@ -163,6 +164,8 @@ export function play(prev, next) {
   const icons = r => Object.entries(r).flatMap(([k, n]) => Array.from({ length: n }, () => [k, resIcon(k), RES[k].c]))
   const hidden = n => Array.from({ length: n }, () => [null, h('b', {}, '?'), '#DCE8F2'])
 
+  const won = events.some(e => e.kind === 'WIN') // el festejo va primero
+
   if (rolled) {
     if (b.dice.length) rollDice(b.dice)
     effect('.dice', [{ opacity: 0 }, { opacity: 0 }], ROLL_MS); effect('.dice', POP, 400, ROLL_MS)
@@ -185,8 +188,11 @@ export function play(prev, next) {
     if (e.kind === 'BUY_CARD' && !phone) { fly(pieceIcon('CARD', e.actor), 'transparent', null, spot(e.actor), 0); effect(`[data-p="${e.actor}"] .badge`, POP, 400, FLY_MS) }
     if (e.kind.startsWith('PLAY_')) banner(pieceIcon('CARD', e.actor), CARDS[e.kind.slice(5)][0], mine(e.actor) ? 'Jugaste la carta' : `La jugó ${name(e.actor)}`, COLORS[e.actor])
     if (e.kind === 'GREAT_CROSSING' || e.kind === 'COAST_GUARD') {
-      banner(awardIcon(e.kind), e.kind === 'COAST_GUARD' ? 'Guardia costera' : 'Gran travesía', `${mine(e.actor) ? '¡Es tuya!' : 'Es de ' + name(e.actor)} +2 PV`, COLORS[e.actor], { big: true, ms: 2600 })
-      effect(`[data-a="${e.kind}"]`, POP, 700, 300)
+      const title = e.kind === 'COAST_GUARD' ? 'Guardia costera' : 'Gran travesía'
+      showClip(phone || won ? null : CLIPS[e.kind][e.actor], badge(e.actor), `${name(e.actor)} ganó la ${title}`, () => {
+        banner(awardIcon(e.kind), title, `${mine(e.actor) ? '¡Es tuya!' : 'Es de ' + name(e.actor)} +2 PV`, COLORS[e.actor], { big: true, ms: 2600 })
+        effect(`[data-a="${e.kind}"]`, POP, 700, 300); replay()
+      })
     }
     if (e.kind === 'WIN') {
       const title = mine(e.actor) ? '¡Ganaste!' : `¡Ganó ${name(e.actor)}!`
@@ -198,7 +204,6 @@ export function play(prev, next) {
     }
   }
   // Fichas nuevas y la Bruma, por diferencia de tablero.
-  const won = events.some(e => e.kind === 'WIN') // el festejo va primero
   b.board.vertices.forEach((v, i) => {
     if (v.building === a.board.vertices[i]?.building) return
     effect(`[data-k="v${v.id}"]`, DROP, 520)

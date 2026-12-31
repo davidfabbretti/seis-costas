@@ -205,6 +205,8 @@ private val ASSETS = mapOf(
     "faro-turquesa.mp4" to ContentType.Video.MP4, "faro-hueso.mp4" to ContentType.Video.MP4,
     "victoria-ambar.mp4" to ContentType.Video.MP4, "victoria-magenta.mp4" to ContentType.Video.MP4,
     "victoria-turquesa.mp4" to ContentType.Video.MP4, "victoria-hueso.mp4" to ContentType.Video.MP4,
+    "travesia-ambar.mp4" to ContentType.Video.MP4, "travesia-magenta.mp4" to ContentType.Video.MP4, "travesia-turquesa.mp4" to ContentType.Video.MP4, "travesia-hueso.mp4" to ContentType.Video.MP4,
+    "guardia-ambar.mp4" to ContentType.Video.MP4, "guardia-magenta.mp4" to ContentType.Video.MP4, "guardia-turquesa.mp4" to ContentType.Video.MP4, "guardia-hueso.mp4" to ContentType.Video.MP4,
 )
 
 /** Solo se sirven los archivos de la lista. */
