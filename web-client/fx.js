@@ -5,8 +5,8 @@ import { RES, COLORS, CARDS, h, toast, resText } from './common.js'
 import { resIcon, badge, pieceIcon, awardIcon, dieFace } from './board.js'
 
 const ROLL_MS = 900, FLY_MS = 750
-/** Lo que dura el festejo del ganador. */
-export const WIN_MS = 4000
+/** Lo que dura el cartel del ganador. */
+const WIN_MS = 4000
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const layer = document.body.appendChild(h('div', { id: 'fx', 'aria-hidden': 'true' }))
 let effects = []
@@ -103,24 +103,28 @@ function nextBanner() {
   run(el, [{ transform: at(.5), opacity: 0 }, { transform: at(1.06), opacity: 1, offset: .12 }, { transform: at(1), opacity: 1, offset: .2 }, { transform: at(1), opacity: 1, offset: .88 }, { transform: at(.9), opacity: 0 }], { duration: b.ms })
   setTimeout(() => { showing = false; nextBanner() }, b.ms)
 }
-/** Clips de la TV por construcción y jugador (docs/diseno/animaciones/prompts.md). Donde falta uno queda la animación de siempre. */
-const CLIPS = { LIGHTHOUSE: ['faro-ambar.mp4', 'faro-magenta.mp4', 'faro-turquesa.mp4', 'faro-hueso.mp4'] }
+/** Clips de la TV por suceso y jugador (docs/diseno/animaciones/prompts.md). Donde falta uno queda la animación de siempre. */
+const CLIPS = { LIGHTHOUSE: ['faro-ambar.mp4', 'faro-magenta.mp4', 'faro-turquesa.mp4', 'faro-hueso.mp4'], WIN: ['victoria-ambar.mp4', 'victoria-magenta.mp4', 'victoria-turquesa.mp4', 'victoria-hueso.mp4'] }
 const CLIP_WAIT = 2000 // si tarda más en arrancar, la jugada ya pasó y no se muestra
-let clip
-export function dropClip() { clip?.remove(); clip = null }
-/** Tapa la pantalla lo que dura el video, sin frenar el juego. Una tecla o un toque lo saltea. */
-function showClip(src, icon, text) {
-  if (!src || clip || calm.matches) return
+let clip, after, partyEnd = 0
+/** Lo saca sin seguir con lo que venía después. */
+export function dropClip() { clip?.remove(); clip = after = null }
+function endClip() { const f = after; dropClip(); f?.() }
+/** El festejo del ganador sigue en pantalla: su video o su cartel. */
+export const cheering = () => !!clip || performance.now() < partyEnd
+/** Tapa la pantalla lo que dura el video, sin frenar el juego. Una tecla o un toque lo saltea. [then] corre al terminar, también si no hay video. */
+function showClip(src, icon, text, then) {
+  if (!src || clip || calm.matches) return then?.()
   const v = h('video', { src: '/assets/' + src, preload: 'auto', playsinline: true }), el = h('div', { class: 'clip' }, v, h('p', {}, icon, h('b', {}, text)))
-  const drop = () => { if (clip === el) dropClip() }
+  const drop = () => { if (clip === el) endClip() }
   const leave = () => { if (clip === el) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = drop }
   v.muted = true // sin esto los navegadores no lo arrancan solo
   v.addEventListener('playing', () => { el.classList.add('on'); setTimeout(drop, 8000) }, { once: true }) // red de seguridad si se cuelga a mitad
   v.addEventListener('ended', leave); v.addEventListener('error', drop)
   setTimeout(() => el.classList.contains('on') || drop(), CLIP_WAIT)
-  layer.append(clip = el); v.play()?.catch(drop)
+  after = then; layer.append(clip = el); v.play()?.catch(drop)
 }
-for (const t of ['keydown', 'click']) addEventListener(t, e => { if (clip?.classList.contains('on')) { e.preventDefault(); e.stopImmediatePropagation(); dropClip() } }, { capture: true })
+for (const t of ['keydown', 'click']) addEventListener(t, e => { if (clip?.classList.contains('on')) { e.preventDefault(); e.stopImmediatePropagation(); endClip() } }, { capture: true })
 function confetti(color) {
   if (calm.matches) return
   for (let i = 0; i < 36; i++) {
@@ -183,7 +187,14 @@ export function play(prev, next) {
       banner(awardIcon(e.kind), e.kind === 'COAST_GUARD' ? 'Guardia costera' : 'Gran travesía', `${mine(e.actor) ? '¡Es tuya!' : 'Es de ' + name(e.actor)} +2 PV`, COLORS[e.actor], { big: true, ms: 2600 })
       effect(`[data-a="${e.kind}"]`, POP, 700, 300)
     }
-    if (e.kind === 'WIN') { dropClip(); later(0, clearBanners); banner(badge(e.actor), mine(e.actor) ? '¡Ganaste!' : `¡Ganó ${name(e.actor)}!`, `${e.amount} puntos de victoria`, COLORS[e.actor], { big: true, ms: WIN_MS }); confetti(COLORS[e.actor]) }
+    if (e.kind === 'WIN') {
+      const title = mine(e.actor) ? '¡Ganaste!' : `¡Ganó ${name(e.actor)}!`
+      dropClip()
+      showClip(phone ? null : CLIPS.WIN[e.actor], badge(e.actor), title, () => {
+        partyEnd = performance.now() + WIN_MS
+        later(0, clearBanners); banner(badge(e.actor), title, `${e.amount} puntos de victoria`, COLORS[e.actor], { big: true, ms: WIN_MS }); confetti(COLORS[e.actor])
+      })
+    }
   }
   // Fichas nuevas y la Bruma, por diferencia de tablero.
   const won = events.some(e => e.kind === 'WIN') // el festejo va primero

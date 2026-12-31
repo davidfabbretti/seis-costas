@@ -227,6 +227,9 @@ while (Date.now() < stop) {
 const status = await tv.ev(`return document.querySelector('.status').textContent`)
 await tv.shot('tv-final'); await ph.shot('celular-final')
 const problems = [...new Set(errors)]
+await noteFx() // el celular festeja enseguida; la TV, cuando termina el video del ganador
+await tv.until(`!document.querySelector('#fx .clip')&&document.querySelector('#fx .bit')`, 'festejo en la TV después del video')
+if (await tv.ev(`return !!document.querySelector('.final')`)) problems.push('El panel del final no espera al festejo')
 await noteFx()
 for (const [k, p] of [['tv', tv], ['celular', ph]]) {
   for (const c of ['roll', 'fly', 'banner', 'bit', ...(k === 'celular' ? ['plus'] : [])]) if (!fxSeen[k].has(c)) problems.push(`No se vio la animación ${c} en ${k}`)
@@ -264,6 +267,19 @@ await built(0); await tv.until(`document.querySelector('#fx .clip.on')`, 'clip p
 await tv.ev(`window.pressed=0;addEventListener('click',()=>pressed++,{once:true})`)
 for (const type of ['keyDown', 'keyUp']) await tv.cdp('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : undefined })
 if (await tv.ev(`return !!document.querySelector('#fx .clip')||pressed>0`)) problems.push('La tecla no saltea el clip o aprieta un botón')
+// Victoria: primero el video del ganador, después el cartel; el panel del final espera a los dos. Salteado o terminado, el cartel sale igual.
+const wins = p => tv.ev(`const v=(phase,log)=>({phase,turn:5,activePlayerId:${p},dice:[],log,players:['Ana','Marea','Coral','Bruno'].map((name,id)=>({id,name,publicPoints:2})),board:{hexes:[],vertices:[],edges:[],mistHexId:0}});fxm.play(v('BUILD',[]),v('GAME_OVER',[{turn:5,kind:'WIN',actor:${p},amount:10}]))`)
+for (const p of [0, 1, 2, 3]) {
+  await wins(p); await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>.1`, 'clip de la victoria del jugador ' + p)
+  if (await tv.ev(`return !!document.querySelector('#fx .banner')||!fxm.cheering()`)) problems.push('El cartel del ganador no espera al video')
+  if (p < 3) { await tv.ev('fxm.dropClip()'); continue }
+  await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>3`, 'final del clip de la victoria'); await tv.shot('tv-clip-victoria')
+  await tv.until(`!document.querySelector('#fx .clip')&&/¡Ganó Bruno!/.test(document.querySelector('#fx .banner')?.textContent)&&fxm.cheering()`, 'cartel después del video')
+}
+await wins(0); await tv.until(`document.querySelector('#fx .clip.on')`, 'clip de la victoria para saltear')
+await tv.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' }); await tv.cdp('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+await tv.until(`!document.querySelector('#fx .clip')&&/¡Ganó Ana!/.test(document.querySelector('#fx .banner')?.textContent)`, 'cartel al saltear el video')
+await tv.until(`!fxm.cheering()`, 'fin del festejo')
 // Final: pasado el festejo quedan el ganador y las dos acciones, con el foco en «Otra partida»; la mesa sigue sin volver a escanear.
 await tv.until(`document.querySelector('.final')&&document.activeElement.id==='again'`, 'panel del final')
 if (await tv.ev(`return document.querySelector('.final h2').textContent!==document.querySelector('.status').firstChild.textContent`)) problems.push('El panel del final no nombra al ganador')

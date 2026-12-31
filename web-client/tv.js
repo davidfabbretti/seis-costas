@@ -1,6 +1,6 @@
 import { credit, hasPhone, COLORS, COSTS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
 import { createBoard, badge, pieceIcon, costIcons, awards } from './board.js'
-import { play, replay, dropClip, WIN_MS } from './fx.js'
+import { play, replay, dropClip, cheering } from './fx.js'
 import { welcome, leave } from './intro.js'
 import { awake } from './awake.js'
 
@@ -100,13 +100,18 @@ function start() {
   link = connect({
     gameId: game.gameId, role: 'TV', token, onState: v => {
       const prev = last; view = last = v; online = true
-      if (v.phase !== 'GAME_OVER') cheer = clearTimeout(cheer)
-      else if (prev && prev.phase !== 'GAME_OVER' && v.winnerId != null) cheer = setTimeout(() => { cheer = null; if (view?.phase === 'GAME_OVER') render() }, WIN_MS)
+      if (v.phase !== 'GAME_OVER') { if (cheer) dropClip(); cheer = clearTimeout(cheer) }
+      else if (prev && prev.phase !== 'GAME_OVER' && v.winnerId != null) cheer = setTimeout(party, 200)
       render(); play(prev, v)
     }, onStatus: ok => { online = ok; if (!ok) last = null; if (view) render() },
     onFatal: () => { storage.del(KEY); token = null; pair('Hay que emparejar de nuevo.') },
     onGone: () => { toast('Esa partida ya no está abierta.'); home() },
   })
+}
+/** El panel del final espera a que termine el festejo. */
+function party() {
+  if (cheering()) { cheer = setTimeout(party, 200); return }
+  cheer = null; if (view?.phase === 'GAME_OVER') render()
 }
 const act = a => () => link.act(a)
 const qr = () => s('svg', { viewBox: `-3 -3 ${game.qr.length + 6} ${game.qr.length + 6}`, class: 'qr', role: 'img', 'aria-label': 'Código QR para entrar', 'shape-rendering': 'crispEdges' },
