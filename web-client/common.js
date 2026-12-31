@@ -29,7 +29,7 @@ const ERRORS = {
   SEATS_EMPTY: 'Faltan ocupar asientos.', PHONE_REQUIRED: 'Tiene que haber al menos un celular jugando.', BAD_CODE: 'El código no es correcto.', TOO_MANY_ATTEMPTS: 'Demasiados intentos. Esperá un minuto.',
   NO_SEAT: 'La partida ya empezó o está completa.', BAD_NAME: 'Escribí un nombre de hasta 16 letras.', NAME_SEATED: 'Ese nombre ya está en esta partida. Usá otro.',
   PROFILES_UNAVAILABLE: 'Ahora no se pueden usar perfiles. Podés jugar como invitado.', CANNOT_OPEN: 'No se pudo abrir la partida.',
-  GAME_LIVE: 'Ya hay una partida abierta.', CANNOT_END: 'No se pudo terminar la partida.', NOT_FOUND: 'Esa partida ya no está disponible.',
+  CANNOT_END: 'No se pudo terminar la partida.', NOT_FOUND: 'Esa partida ya no está disponible.',
 }
 export const errorText = c => ERRORS[c] ?? `No se pudo completar (${c}).`
 

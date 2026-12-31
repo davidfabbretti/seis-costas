@@ -9,6 +9,7 @@ Cuatro familias de fareros se reparten un archipiélago cubierto por una bruma q
 ## Qué tiene
 - De una a cuatro personas; los lugares libres los ocupan bots. Siempre juega al menos un celular.
 - Intercambios entre jugadores y con el banco, cartas de desarrollo y dos logros de 2 puntos.
+- Se pueden tener varias salas a la vez, cada una con su código: por ejemplo, dos mesas con dos TV.
 - Si a alguien se le corta la conexión, vuelve a su lugar. Si tarda más de un minuto, un bot juega por él hasta que regrese.
 - La partida se guarda sola y se puede reanudar después de apagar el servidor.
 - Desde la TV se puede terminar una partida sin completarla: queda sin ganador.
@@ -29,7 +30,7 @@ Hace falta una PC con Docker, conectada a la misma red que la TV y los celulares
    docker compose up -d --build
    ```
 3. En el navegador de la TV, abrir `http://<IP de la PC>:8080/tv` y poner el código.
-4. Elegir **Partida nueva** y escanear el QR con cada celular.
+4. Elegir **Crear sala** y escanear el QR con cada celular.
 5. Poner bots en los lugares libres y tocar **Empezar**.
 
 Para jugar por internet, ver [docs/despliegue.md](docs/despliegue.md).

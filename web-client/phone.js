@@ -4,9 +4,21 @@ import { play, replay } from './fx.js'
 import { rules } from './rules.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas'
-const urlCode = location.pathname.match(/^\/j\/([^/]+)/)?.[1]?.toUpperCase() ?? ''
+let urlCode = location.pathname.match(/^\/j\/([^/]+)/)?.[1]?.toUpperCase() ?? ''
 let me = storage.get(KEY), link, view, last, online = false, selected = null, sheet = null, draft = {}, turnSeen
 const board = createBoard('Tablero de la partida')
+
+/** Asientos por código de sala, para volver a cualquiera de las últimas. */
+const SEATS = 'asientos', seatIn = code => me?.joinCode === code ? me : storage.get(SEATS)?.[code]
+function sit(seat) {
+  const { [seat.joinCode]: _, ...rest } = storage.get(SEATS) ?? {}
+  me = seat; storage.set(KEY, me)
+  storage.set(SEATS, Object.fromEntries([...Object.entries(rest), [seat.joinCode, seat]].slice(-10)))
+}
+function forget() {
+  const { [me.joinCode]: _, ...rest } = storage.get(SEATS) ?? {}
+  storage.set(SEATS, rest); storage.del(KEY); me = null
+}
 
 /** [typed] conserva lo escrito al volver de la confirmación. */
 function joinScreen(error, typed = {}) {
@@ -20,8 +32,9 @@ function joinScreen(error, typed = {}) {
     busy = true; msg.textContent = ''
     const n = name.value.trim(), c = code.value.trim().toUpperCase()
     try {
+      if (seatIn(c)) { sit(seatIn(c)); return start() }
       const r = await api('/api/join', { joinCode: c, name: n, guest, confirmed: confirmed || storage.get('perfil') === n })
-      me = { ...r, joinCode: c }; storage.set(KEY, me); storage.set('nombre', n)
+      sit({ ...r, joinCode: c }); storage.set('nombre', n)
       if (!guest) storage.set('perfil', n)
       start()
     } catch (x) {
@@ -31,7 +44,7 @@ function joinScreen(error, typed = {}) {
     } finally { busy = false }
   }
   const form = h('form', { class: 'join', onsubmit: e => { e.preventDefault(); enter(false) } }, h('h1', {}, 'Seis Costas'), h('p', {}, 'Tu celular es tu mano privada y tu mando.'),
-    !urlCode && [h('label', { for: 'code' }, 'Código de la partida'), code],
+    !urlCode && [h('label', { for: 'code' }, 'Código de la sala'), code],
     h('label', { for: 'name' }, 'Tu nombre'), name, msg, h('button', { class: 'main' }, 'Entrar'),
     h('button', { type: 'button', id: 'guest', onclick: () => form.reportValidity() && enter(true) }, 'Jugar como invitado', h('small', {}, 'No suma al ranking')), h('a', { class: 'button', href: '/instrucciones' }, 'Cómo se juega'), credit())
   mount(app, form)
@@ -55,8 +68,9 @@ function start() {
     onStatus: ok => { online = ok; if (!ok) last = null; if (view) render() },
     onFatal: code => {
       if (code === 4409) mount(app, h('div', { class: 'center' }, h('p', {}, 'Abriste la partida en otra pestaña o dispositivo.'), h('button', { class: 'main', onclick: start }, 'Usar este')))
-      else { storage.del(KEY); me = null; joinScreen('Tu lugar en esa partida ya no existe.') }
+      else { forget(); joinScreen('Tu lugar en esa partida ya no existe.') }
     },
+    onGone: () => { storage.del(KEY); me = null; urlCode = ''; joinScreen('Esa sala ya se cerró. Escaneá el QR de otra o escribí su código.') },
   })
 }
 const act = a => { selected = null; sheet = null; draft = {}; link.act(a); render() }
@@ -194,4 +208,5 @@ function render() {
   replay()
 }
 
-if (me && (!urlCode || me.joinCode === urlCode)) start(); else joinScreen()
+if (urlCode && seatIn(urlCode)) sit(seatIn(urlCode)); else if (urlCode) me = null
+me ? start() : joinScreen()

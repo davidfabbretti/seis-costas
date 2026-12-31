@@ -13,6 +13,8 @@ import io.ktor.websocket.*
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.*
@@ -130,20 +132,65 @@ class ServerTest {
         }
     }
 
-    @Test fun `con una partida abierta no se crea ni se reanuda otra sin confirmarlo`() = server { c ->
-        val tv = c.pair()
-        suspend fun ask(body: String) = c.json("/api/games", body, tv)
-        val old = ask("{}").read<GameResponse>().gameId; val now = ask("{}").read<GameResponse>().gameId
-        c.webSocket("/ws") {
-            say(Hello(gameId = now, role = Role.TV, token = tv)); hear()
-            for (body in listOf("{}", """{"resume":"$old"}""")) ask(body).let {
-                assertEquals(HttpStatusCode.Conflict to "GAME_LIVE", it.status to it.read<ErrorResponse>().code)
+    @Test fun `varias salas a la vez, cada una con su código y su gente`() {
+        lateinit var tv: String; lateinit var a: GameResponse; lateinit var b: GameResponse; lateinit var ana: JoinResponse; lateinit var beto: JoinResponse
+        suspend fun WebSocketSession.names() = ((hear() as StateMessage).view as PublicTvState).players.map { it.name }.filter { it.isNotEmpty() }
+        server { c ->
+            tv = c.pair(); a = c.json("/api/games", "{}", tv).read()
+            c.webSocket("/ws") first@{
+                say(Hello(gameId = a.gameId, role = Role.TV, token = tv)); assertEquals(emptyList(), names())
+                b = c.json("/api/games", "{}", tv).read() // con la primera abierta y sin cerrarla
+                assertNotEquals(a.gameId to a.joinCode, b.gameId to b.joinCode)
+                ana = c.json("/api/join", """{"joinCode":"${a.joinCode}","name":"Ana"}""").read()
+                beto = c.json("/api/join", """{"joinCode":"${b.joinCode.lowercase()}","name":"Beto"}""").read()
+                assertEquals(a.gameId to b.gameId, ana.gameId to beto.gameId)
+                assertEquals(listOf("Ana"), names())
+                c.webSocket("/ws") {
+                    say(Hello(gameId = b.gameId, role = Role.TV, token = tv)); assertEquals(listOf("Beto"), names())
+                    val list = c.get("/api/games") { bearerAuth(tv) }.read<List<SavedGame>>()
+                    assertEquals(mapOf(a.joinCode to true, b.joinCode to true), list.associate { it.joinCode to it.live })
+                    // Una conexión no puede mandar comandos a otra sala.
+                    say(Command(gameId = a.gameId, cmdId = "x", action = AddBot(1))); assertEquals("BAD_MESSAGE", (hear() as Reject).code)
+                }
+                c.webSocket("/ws") { // la credencial de una sala no sirve en otra
+                    say(Hello(gameId = a.gameId, role = Role.PLAYER, token = beto.playerToken)); assertEquals(4401, closeReason.await()?.code?.toInt())
+                }
+                // Terminar una no toca la otra.
+                val extra = c.json("/api/games", "{}", tv).read<GameResponse>()
+                assertEquals(HttpStatusCode.OK, c.json("/api/games/${extra.gameId}/end", "{}", tv).status)
+                assertEquals(a.gameId, c.json("/api/games", """{"resume":"${a.gameId}"}""", tv).read<GameResponse>().gameId)
             }
-            assertEquals(now, ask("""{"resume":"$now"}""").read<GameResponse>().gameId) // unirse siempre se puede
-            assertEquals(old, ask("""{"resume":"$old","replace":true}""").read<GameResponse>().gameId)
-            assertEquals(4404, closeReason.await()?.code?.toInt())
         }
-        assertEquals(HttpStatusCode.OK, ask("{}").status) // sin nadie conectado no hace falta
+        server { c -> // tras reiniciar vuelven las dos
+            for ((g, me) in listOf(a to ana, b to beto)) c.webSocket("/ws") {
+                say(Hello(gameId = g.gameId, role = Role.PLAYER, token = me.playerToken)); assertIs<StateMessage>(hear())
+            }
+        }
+    }
+
+    @Test fun `una partida dañada no impide que vuelvan las otras salas`() {
+        lateinit var a: GameResponse
+        server { c -> a = c.newGame(c.pair()) }
+        dir.resolve("games/rota.json").writeText("{")
+        server { c -> assertEquals(HttpStatusCode.OK, c.json("/api/join", """{"joinCode":"${a.joinCode}","name":"Ana"}""").status) }
+    }
+
+    @Test fun `una sala terminada se libera recién cuando no queda nadie`() = server { c ->
+        val tv = c.pair(); val g = c.newGame(tv)
+        val me = c.json("/api/join", """{"joinCode":"${g.joinCode}","name":"Ana"}""").read<JoinResponse>()
+        suspend fun code() = c.json("/api/join", """{"joinCode":"${g.joinCode}","name":"Beto"}""").read<ErrorResponse>().code
+        c.webSocket("/ws") tv@{
+            suspend fun order(id: String, a: Action) { say(Command(gameId = g.gameId, cmdId = id, action = a)); while (true) { val m = hear(); assertFalse(m is Reject, "$m"); if (m is Ack && m.cmdId == id) break } }
+            say(Hello(gameId = g.gameId, role = Role.TV, token = tv)); hear()
+            (1..3).forEach { order("b$it", AddBot(it)) }
+            c.webSocket("/ws") {
+                say(Hello(gameId = g.gameId, role = Role.PLAYER, token = me.playerToken)); hear()
+                order("s", StartGame); c.json("/api/games/${g.gameId}/end", "{}", tv)
+                c.newGame(tv); order("r", Rematch) // sigue en uso: crear otra sala no la cierra
+                c.json("/api/games/${g.gameId}/end", "{}", tv)
+            }
+        }
+        withTimeout(5_000) { while (code() != "BAD_CODE") { c.newGame(tv); delay(20) } }
     }
 
     @Test fun `se identifica sin pedir credenciales`() = server { c ->
@@ -201,7 +248,7 @@ class ServerTest {
         env("https://juego.example", "FARO22COSTA"); env("http://192.168.0.10:8080", "FARO22")
     }
 
-    private suspend fun HttpClient.newGame(tv: String) = json("/api/games", """{"replace":true}""", tv).read<GameResponse>()
+    private suspend fun HttpClient.newGame(tv: String) = json("/api/games", "{}", tv).read<GameResponse>()
     private suspend fun HttpClient.enter(g: GameResponse, name: String, confirmed: Boolean = false) =
         json("/api/join", """{"joinCode":"${g.joinCode}","name":"$name","guest":false,"confirmed":$confirmed}""")
     private suspend fun HttpResponse.error() = read<ErrorResponse>().also { assertEquals(HttpStatusCode.Conflict, status) }

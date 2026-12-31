@@ -14,7 +14,7 @@ const board = createBoard('Tablero de la partida')
 const btn = (label, f, cls = '', id) => h('button', { class: cls, onclick: f, id }, label)
 const ICONS = {
   play: 'M7 4.5v15l12-7.5z', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18',
-  podium: 'M9 20V6h6v14M9 11H3v9h18v-6h-6', robot: 'M12 3v4M5 7h14v12H5zM9.500 11.500v1.500M14.500 11.500v1.500M9.500 16h5M2 11v4M22 11v4', help: 'M12 6.5C10 5 7 4.500 3 5v13.500c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500V20',
+  list: 'M4 6h16M4 12h16M4 18h16', podium: 'M9 20V6h6v14M9 11H3v9h18v-6h-6', robot: 'M12 3v4M5 7h14v12H5zM9.500 11.500v1.500M14.500 11.500v1.500M9.500 16h5M2 11v4M22 11v4', help: 'M12 6.5C10 5 7 4.500 3 5v13.500c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500V20',
 }
 const icon = k => s('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: ICONS[k] }))
 const focus = () => app.querySelector('button.main, input, button')?.focus()
@@ -32,28 +32,18 @@ function pair(error) {
   }, h('header', {}, h('h1', {}, 'Seis Costas')), h('div', { class: 'ask' }, h('label', { for: 'code' }, 'Código de emparejamiento del servidor'), code, h('button', { class: 'main' }, 'Emparejar'), h('p', { class: 'error', role: 'alert' }, error ?? '')), credit()))
   code.focus()
 }
-/** Menú. Se actualiza solo: si otra pantalla abre una partida, aparece primera para unirse. */
+/** Menú. Se actualiza solo: las salas que abren otras pantallas aparecen para unirse. */
 async function home() {
   link?.close(); dropClip(); link = view = last = null; cheer = clearTimeout(cheer); ending = false; awake(false); welcome()
   const mine = quit()
-  let games, failed = false, joined = new Set()
-  const go = body => async () => { try { game = await api('/api/games', body, token); start() } catch (x) { if (x.code === 'GAME_LIVE') return taken(body); toast(x.message); if (x.status === 404) home() } }
-  const who = g => g.names.filter(Boolean).join(', ') || (g.live ? 'sala nueva' : 'sala vacía')
+  let games, failed = false, all = false // all: se ve la lista completa de salas
+  const go = body => async () => { try { game = await api('/api/games', body, token); start() } catch (x) { toast(x.message); if (x.status === 404) home() } }
+  const who = g => g.names.filter(Boolean).join(', ') || (g.live ? 'nueva' : 'vacía')
   const page = (...kids) => mount(app, h('div', { class: 'join' }, h('header', {}, h('h1', {}, 'Seis Costas'), h('p', {}, 'Cuatro familias de fareros, un archipiélago y la bruma')), h('div', { class: 'choices' }, kids), credit()))
   const ask = g => {
-    undo = list
-    page(h('p', { role: 'alert' }, `¿Terminar ${g.names.some(Boolean) ? 'la partida de ' + who(g) : 'la sala vacía'}? Queda sin ganador y no se puede reanudar.`), h('div', { class: 'saved' },
-      btn('No, volver', list, 'main', 'keep'), btn('Sí, terminar', () => end(g.gameId, home), '', 'end'))); focus()
-  }
-  /** Ya hay una partida abierta: lo primero que se ofrece es unirse. */
-  const taken = async body => {
-    let g
-    try { g = (await api('/api/games', null, token)).find(x => x.live) } catch (x) { return toast(x.message) }
-    if (mine !== visit) return
-    if (!g) return go(body)() // se cerró mientras tanto
-    undo = list
-    page(h('p', { role: 'alert' }, `Ya hay una partida abierta: ${who(g)}. Si abrís otra, esa se cierra para todos y queda guardada.`), h('div', { class: 'saved' },
-      btn('Unirse', go({ resume: g.gameId }), 'main', 'join'), btn('Abrir otra igual', go({ ...body, replace: true }), '', 'replace'), btn('Volver', list, '', 'keep'))); focus()
+    const back = undo = all ? rooms : list
+    page(h('p', { role: 'alert' }, `¿Terminar la sala ${g.joinCode}${g.names.some(Boolean) ? ', de ' + who(g) : ', que está vacía'}? Queda sin ganador y no se puede reanudar.`), h('div', { class: 'saved' },
+      btn('No, volver', back, 'main', 'keep'), btn('Sí, terminar', () => end(g.gameId, home), '', 'end'))); focus()
   }
   const ranking = async () => {
     let rows
@@ -68,23 +58,30 @@ async function home() {
       h('footer', {}, h('small', {}, 'Cuentan las partidas con al menos dos personas. Si empatan en ganadas, define el promedio.'), btn('Volver', undo, 'main', 'keep')), credit()))
     focus()
   }
-  const list = () => {
-    const kept = document.activeElement?.id, open = games.filter(g => !g.finished).sort((a, b) => b.live - a.live).slice(0, 3)
-    const fresh = open.some(g => g.live && !joined.has(g.gameId)) // recién apareció: el foco va ahí y no queda en «Partida nueva»
-    joined = new Set(open.filter(g => g.live).map(g => g.gameId)); undo = null
-    page(h('div', { class: 'menu' }, open.map((g, i) => h('div', { class: 'resume' },
-      btn([icon('play'), h('span', {}, g.live ? 'Unirse' : 'Reanudar', h('span', { class: 'sr' }, ': '), h('small', {}, who(g)))], go({ resume: g.gameId }), i ? '' : 'main', g.gameId),
-      btn([icon('close'), h('span', { class: 'sr' }, `Terminar: ${who(g)}`)], () => ask(g), '', 'end' + i))),
-      btn([icon('plus'), 'Partida nueva'], go({}), open.length ? '' : 'main', 'new'), btn([icon('podium'), 'Ranking'], ranking, '', 'ranking'),
-        btn([icon('help'), 'Cómo se juega'], () => { history.replaceState(null, '', '#menu'); location.href = '/instrucciones' }, '', 'help')))
-    const same = !fresh && kept && document.getElementById(kept)
-    same ? same.focus() : focus()
-  }
+  /** Primero las que tienen alguien conectado, en un orden que no cambia mientras se juega; después, las guardadas más recientes. */
+  const open = () => games.filter(g => !g.finished).sort((a, b) => b.live - a.live || (a.live ? a.joinCode.localeCompare(b.joinCode) : 0))
+  const row = (g, i) => h('div', { class: 'resume' },
+    btn([icon('play'), h('span', {}, g.live ? 'Unirse' : 'Reanudar', h('span', { class: 'sr' }, ': '), h('small', {}, `Sala ${g.joinCode} · ${who(g)}`))], go({ resume: g.gameId }), i ? '' : 'main', g.gameId),
+    btn([icon('close'), h('span', { class: 'sr' }, `Terminar: sala ${g.joinCode}, ${who(g)}`)], () => ask(g), '', 'end' + i))
+  /** Redibuja sin mover el foco de quien está eligiendo. */
+  const keep = draw => { const kept = document.activeElement?.id; draw(); const same = kept && document.getElementById(kept); same ? same.focus() : focus() }
+  const rooms = () => keep(() => {
+    all = true; undo = () => { list(); document.getElementById('rooms')?.focus() }
+    page(h('div', { class: 'menu' }, h('div', { class: 'rooms' }, open().map(row)), btn('Volver', undo, '', 'back')))
+  })
+  const list = () => keep(() => {
+    all = false; undo = null
+    const now = open(), more = now.length > 3
+    page(h('div', { class: 'menu' }, now.slice(0, more ? 2 : 3).map(row),
+      more && h('div', { class: 'resume all' }, btn([icon('list'), `Ver las ${now.length} salas`], rooms, '', 'rooms')),
+      btn([icon('plus'), 'Crear sala'], go({}), now.length ? '' : 'main', 'new'), btn([icon('podium'), 'Ranking'], ranking, '', 'ranking'),
+      btn([icon('help'), 'Cómo se juega'], () => { history.replaceState(null, '', '#menu'); location.href = '/instrucciones' }, '', 'help')))
+  })
   const refresh = async () => {
     try {
-      const now = document.hidden && games ? games : (await api('/api/games', null, token)).map(({ gameId, names, finished, live }) => ({ gameId, names, finished, live }))
+      const now = document.hidden && games ? games : (await api('/api/games', null, token)).map(({ gameId, joinCode, names, finished, live }) => ({ gameId, joinCode, names, finished, live }))
       if (mine !== visit) return
-      if (JSON.stringify(now) !== JSON.stringify(games)) { games = now; if (!undo) list() }
+      if (JSON.stringify(now) !== JSON.stringify(games)) { games = now; if (all && undo !== rooms) open().length > 3 ? rooms() : list(); else if (!undo) list() }
     } catch (x) {
       if (mine !== visit) return
       if (x.status === 401) return pair()
@@ -133,7 +130,7 @@ function render() {
     const full = view.players.every(p => p.name), ready = full && hasPhone(view.players)
     const last = p => view.players.every(q => q === p || q.isBot) // X14: ese lugar es para una persona
     mount(app, h('div', { class: 'lobby' }, h('div', {}, qr(), h('p', {}, 'Escaneá para entrar'), h('p', { class: 'url' }, game.joinUrl)),
-      h('div', {}, h('h1', {}, 'Seis Costas'), view.players.map(p => h('div', { class: 'row' }, badge(p.id), h('span', {}, p.name || 'Lugar libre'), p.name ? h('small', {}, p.isBot ? 'bot' : p.connected ? 'conectado' : 'desconectado') : last(p) ? h('small', {}, 'para un celular') : btn('Poner un bot', act({ type: 'ADD_BOT', seat: p.id }), '', 'bot' + p.id))),
+      h('div', {}, h('h1', {}, `Sala ${game.joinCode}`), view.players.map(p => h('div', { class: 'row' }, badge(p.id), h('span', {}, p.name || 'Lugar libre'), p.name ? h('small', {}, p.isBot ? 'bot' : p.connected ? 'conectado' : 'desconectado') : last(p) ? h('small', {}, 'para un celular') : btn('Poner un bot', act({ type: 'ADD_BOT', seat: p.id }), '', 'bot' + p.id))),
         h('button', { class: 'main', id: 'start', disabled: !ready, onclick: act({ type: 'START_GAME' }) }, full && !ready ? 'Falta conectar un celular' : 'Empezar'), btn('Volver', home, 'quiet', 'back'))))
   } else {
     board.update(view.board)

@@ -16,7 +16,7 @@ const CARD_COUNT = { LOOKOUT: 14, LOW_TIDE: 2, SALVAGE: 2, SEA_TOLL: 2, LEGEND: 
 const SECTIONS = [
   ['El objetivo', () => [p('Sos una de las cuatro familias de fareros de un archipiélago cubierto por la bruma. ', b('Gana quien llega a 10 puntos en su propio turno.'))]],
   ['Para empezar', () => [list(
-    'En la TV, elegí “Partida nueva”. Cada persona escanea el código con su celular y escribe su nombre.',
+    'En la TV, elegí “Crear sala”. Cada persona escanea el código con su celular y escribe su nombre.',
     'Los lugares libres se completan con bots desde la TV. Tiene que jugar al menos una persona con su celular.',
     'La TV muestra el tablero para todos. Tu celular es tu mando y tu mano secreta.')]],
   ['Los recursos', () => [h('div', { class: 'rres' }, KINDS.map(k => h('span', { class: 'chip', vars: { '--c': RES[k].c } }, resIcon(k), RES[k].name))),

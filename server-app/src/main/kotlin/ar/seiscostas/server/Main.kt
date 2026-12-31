@@ -23,7 +23,7 @@ import kotlin.time.Duration.Companion.seconds
 
 @Serializable data class PairRequest(val code: String)
 @Serializable data class PairResponse(val tvToken: String)
-@Serializable data class GameRequest(val resume: String? = null, val replace: Boolean = false)
+@Serializable data class GameRequest(val resume: String? = null)
 @Serializable data class GameResponse(val gameId: String, val joinCode: String, val joinUrl: String, val qr: List<String>)
 /** Con [guest] en false, [name] es un perfil: la primera vez hay que repetir el pedido con [confirmed]. */
 @Serializable data class JoinRequest(val joinCode: String, val name: String, val guest: Boolean = true, val confirmed: Boolean = false)
@@ -119,10 +119,9 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
             if (!call.isTv()) return@post
             val req = call.body<GameRequest>() ?: return@post
             val room = try {
-                withContext(Dispatchers.IO) { if (req.resume == null) lobby.create(req.replace) else lobby.open(req.resume, req.replace) }
+                withContext(Dispatchers.IO) { if (req.resume == null) lobby.create() else lobby.open(req.resume) }
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                if (e is GameLive) return@post call.fail(HttpStatusCode.Conflict, "GAME_LIVE")
                 call.application.log.warn("No se pudo abrir la partida", e)
                 return@post call.fail(HttpStatusCode.Conflict, "CANNOT_OPEN")
             } ?: return@post call.fail(HttpStatusCode.NotFound, "NOT_FOUND")
@@ -146,8 +145,8 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
             val req = call.body<JoinRequest>() ?: return@post
             val name = req.name.filter { !it.isISOControl() }.trim()
             if (name.isEmpty() || name.length > 16 || !req.guest && nameKey(name).isEmpty()) return@post call.fail(HttpStatusCode.BadRequest, "BAD_NAME")
-            val room = lobby.room
-            if (!call.guess { room != null && Secrets.same(req.joinCode.trim().uppercase(), room.joinCode) }) return@post
+            val room = lobby.byCode(req.joinCode.trim().uppercase())
+            if (!call.guess { room != null }) return@post
             suspend fun conflict(e: ErrorResponse) = call.respond(HttpStatusCode.Conflict, e)
             val profile = if (req.guest) null else {
                 if (!room!!.hasRoom()) return@post conflict(ErrorResponse("NO_SEAT")) // sin lugar no se crea el perfil
@@ -170,7 +169,7 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
         webSocket("/ws") {
             val hello = withTimeoutOrNull(10.seconds) { (incoming.receiveCatching().getOrNull() as? Frame.Text)?.let(::decode) as? Hello }
             if (hello == null || hello.v != PROTOCOL_VERSION) return@webSocket close(CloseReason(4400, "BAD_HELLO"))
-            val room = lobby.room?.takeIf { it.gameId == hello.gameId } ?: return@webSocket close(CloseReason(4404, "GAME_NOT_ACTIVE"))
+            val room = lobby.room(hello.gameId) ?: return@webSocket close(CloseReason(4404, "GAME_NOT_ACTIVE"))
             val seat = if (hello.role == Role.PLAYER) room.seatFor(hello.token) else null
             if (if (hello.role == Role.TV) !tokens.isValid(hello.token) else seat == null)
                 return@webSocket close(CloseReason(4401, "BAD_TOKEN"))

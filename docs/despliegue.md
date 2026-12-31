@@ -60,7 +60,7 @@ Después, poner a propósito un código equivocado en `/tv` y mirar *Logs* en Co
 - `… desde 10.10.0.10` (o cualquier dirección interna): Traefik no confía en Nginx y todos comparten el límite de 10 intentos por minuto, así que un extraño podría impedir que alguien entre. El juego funciona igual. Se corrige en *Servers → Proxy → Configuration*, agregando al `command` de Traefik `- '--entrypoints.http.forwardedHeaders.trustedIPs=10.10.0.10/32'` y reiniciando el proxy, lo que **corta unos segundos todos los sitios del servidor**.
 
 ### A tener en cuenta
-- **Una sola instancia.** La partida activa vive en memoria; dos copias sobre el mismo volumen se pisarían.
+- **Una sola instancia.** Las salas activas viven en memoria; dos copias sobre el mismo volumen se pisarían.
 - **No publicar el puerto 8080.** Con `TRUST_PROXY=true` se confía en la dirección que informa el proxy; entrando directo se podría falsear.
 - **Las partidas** están en el volumen `partidas` (`/data/games`), fuera de los backups de bases de Coolify. No se pierden al redesplegar.
 - **La partida de casa y la de internet son distintas.** Cada servidor tiene las suyas, y también sus propios perfiles.
@@ -77,4 +77,4 @@ Después, poner a propósito un código equivocado en `/tv` y mirar *Logs* en Co
 | `node tools/e2e.mjs <url> <código> <carpeta>` | Pantallas de TV y celular en Chrome. Con un servidor recién creado y `BOT_DELAY_MS=20`; con la pausa normal de los bots la partida no termina a tiempo |
 | `tools/nube.sh` | Despliegue de la nube en esta PC: Nginx → Traefik → contenedor, con HTTPS y WSS |
 
-`mesa`, `smoke` y `e2e` abren una partida nueva y dejan en segundo plano la que esté activa: no correrlos contra el servidor donde se está jugando.
+`mesa`, `smoke` y `e2e` crean salas de prueba, que quedan guardadas, y `smoke` puede reiniciar el contenedor: no correrlos contra el servidor donde se está jugando.

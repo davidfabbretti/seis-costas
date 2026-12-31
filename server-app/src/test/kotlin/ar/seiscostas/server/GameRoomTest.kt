@@ -334,7 +334,7 @@ class GameRoomTest {
         val due = MatchResult("m1", "", listOf(SeatResult(0, SeatKind.PROFILE, "ana", 10, true, 9, 0)))
         saves["g"] = save { it.copy(started = true, pending = listOf(due)) }
         val lobby = Lobby(many, cfg, { if (dbBroken) throw IOException("sin base"); results += it }) { now }
-        dbBroken = true; lobby.open("g", true); lobby.create(true)
+        dbBroken = true; lobby.open("g"); lobby.create()
         now += 60_000; lobby.settle(); assertEquals(listOf(due), saves["g"]!!.pending)
         dbBroken = false; now += 60_000; lobby.settle()
         assertEquals(listOf(due), results); assertTrue(saves["g"]!!.pending.isEmpty())

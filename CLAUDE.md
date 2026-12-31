@@ -22,7 +22,7 @@ Para tener una única autoridad sobre el estado y simplificar reconexión, prueb
 2. **Sistema de comercio formal:** Intercambio con propuestas (recursos ofrecidos vs. solicitados), destino (jugador específico o mesa), siempre con el jugador activo como una de las partes (`M1`), y botones de Aceptar/Rechazar sincronizados por WebSocket.
 3. **Alcance de jugadores y mapa:** Juego base para 4 jugadores (tablero estándar de 19 hexágonos y puertos), con el tamaño del tablero parametrizable para futuras expansiones.
 4. **Persistencia:** Autoguardado atómico en JSON local en el servidor tras cada cambio de fase/turno, con opción de reanudar partida.
-5. **Salas:** Se juega de a una partida, pero todo el protocolo lleva `gameId`.
+5. **Salas** (cambiada a pedido del usuario el 2026-12-31): puede haber varias salas abiertas a la vez, cada una con su partida, su código y su QR. Las crea la TV; el celular entra con el QR o el código. Todo el protocolo lleva `gameId`.
 6. **Desconexiones:** Vencido el plazo de reconexión, un bot ocupa el asiento hasta que el jugador vuelva.
 7. **TV como página web:** La pantalla de la TV es `web-client/tv.html`. La app de Android TV (`android-tv/`, pedida por el usuario el 2026-12-30) es opcional: un contenedor mínimo que abre la misma página, sin reglas ni pantallas del juego, según `docs/android-tv.md`.
 8. **Perfiles por nombre** (2026-12-30): el nombre es el perfil, sin correo ni clave, y se puede jugar como invitado. Los resultados se guardan en SQLite. El ranking (menú de la TV) ordena por ganadas y desempata por promedio de PV; cuentan solo partidas con al menos dos personas y los bots no participan. El nombre nunca recupera un asiento. Ver `docs/fase-1-contratos.md`, sección 12.

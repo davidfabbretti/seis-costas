@@ -60,7 +60,7 @@ class GameRoom(
     private var matchId = save.matchId ?: if (save.started) Secrets.code(20) else null
     @Volatile private var pending = save.pending
     @Volatile private var nextFlushAt = 0L
-    private var closed = false // se abrió otra partida: esta ya no cambia ni se guarda
+    private var closed = false // la sala se cerró: ya no cambia ni se guarda
     private var paused = save.started && save.state.phase != Phase.GAME_OVER // tras reiniciar vuelve en pausa
     private val seats = save.seats.map { SeatState(it, HeuristicBot(Profile.entries[it.id % Profile.entries.size])) }
     private val tvs = mutableSetOf<Client>()
@@ -127,6 +127,12 @@ class GameRoom(
     suspend fun close() = lock.withLock {
         closed = true
         (tvs + seats.mapNotNull { it.client }).forEach { it.kick(4404, "GAME_NOT_ACTIVE") }
+    }
+
+    /** La cierra si terminó y no queda nadie conectado que pueda pedir otra partida. Falso si sigue en uso. */
+    suspend fun retire(): Boolean = lock.withLock {
+        if (over && tvs.isEmpty() && seats.all { it.client == null }) closed = true
+        closed
     }
 
     /** Hay una TV o un celular conectado ahora. */

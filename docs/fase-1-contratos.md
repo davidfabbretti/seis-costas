@@ -70,8 +70,8 @@ interface GameStore {
 | Endpoint | Uso |
 |---|---|
 | `POST /api/tv/pair` | Código de emparejamiento → `tvToken` |
-| `GET /api/games` | La TV lista las partidas guardadas. `live` marca la que está abierta en alguna pantalla; el menú consulta cada 3 s |
-| `POST /api/games` | La TV crea, o reanuda con `resume` → `gameId`, `joinUrl`, `qr` (filas de 0 y 1). Si otra partida está abierta en alguna pantalla responde 409 `GAME_LIVE`, salvo con `"replace":true` |
+| `GET /api/games` | La TV lista las salas: `gameId`, `joinCode`, `names`, `savedAt`, `finished` y `live`, que marca las que tienen alguna pantalla conectada. El menú consulta cada 3 s |
+| `POST /api/games` | La TV crea una sala, o entra a una existente con `resume` → `gameId`, `joinCode`, `joinUrl`, `qr` (filas de 0 y 1). Nunca cierra las demás |
 | `POST /api/games/{gameId}/end` | La TV termina una partida sin ganador (X13), esté abierta o guardada. Repetirlo no cambia nada |
 | `GET /api/ranking` | La TV pide los 10 primeros: `position`, `name`, `wins`, `games`, `average`. Ver sección 12 |
 | `POST /api/join` | `joinCode`, `name`, `guest` (por defecto `true`) y `confirmed` (por defecto `false`) → `gameId`, `playerId`, `playerToken`. Ver sección 12 |
@@ -86,9 +86,10 @@ interface GameStore {
 - El QR se arma con `PUBLIC_URL`. El código para emparejar la TV se configura con `TV_PAIRING_CODE`.
 - Las llamadas de la TV llevan `Authorization: Bearer <tvToken>`. Diez códigos errados por minuto desde una misma dirección devuelven 429.
 - Una partida terminada no se puede reanudar: `resume` devuelve 404. Mientras siga abierta en la TV se puede jugar otra con `REMATCH`.
-- Hay una sola partida activa. Al arrancar, el servidor carga en pausa la última sin terminar.
+- Puede haber varias salas activas a la vez, independientes entre sí. `joinCode` identifica la sala y no se repite entre las activas. Al arrancar, el servidor carga en pausa todas las que no terminaron; si una está dañada, sigue con el resto.
+- Un mismo perfil puede tener asiento en varias salas, pero uno solo en cada una.
 - Los tokens viajan en el primer mensaje del WebSocket, no en la URL. El servidor guarda solo su hash.
-- El celular conserva `gameId`, `playerId` y `playerToken` en `localStorage`. Una conexión nueva reemplaza a la anterior del mismo asiento.
+- El celular conserva `gameId`, `playerId` y `playerToken` en `localStorage`, de sus últimas 10 salas: al volver a escanear una, recupera su asiento. Una conexión nueva reemplaza a la anterior del mismo asiento.
 
 ## 6. Protocolo WebSocket
 Del cliente al servidor:
@@ -110,7 +111,7 @@ Del servidor al cliente:
 ```
 - Se envía el estado completo en cada cambio; el cliente descarta un `rev` menor al que ya recibió en esa misma conexión.
 - Cierres: `4400` mensaje inicial inválido, `4401` token inválido, `4404` partida no activa, `4408` cliente lento y `4409` reemplazada por otra conexión (no reconectar).
-- Al abrir otra partida, la anterior se cierra: no acepta conexiones ni comandos y no vuelve a guardarse.
+- Una sala se cierra al terminarla antes de empezar, o cuando su partida terminó, no queda nadie conectado y se abre otra sala. Cerrada no acepta conexiones (`4404`) ni comandos y no vuelve a guardarse; el celular muestra la entrada para poner otro código.
 - Un comando recibido se completa aunque se corte la conexión que lo mandó.
 - Repetir un `cmdId` devuelve la respuesta original sin volver a aplicar la acción.
 - El actor sale del token, nunca del mensaje.
@@ -169,7 +170,7 @@ Del servidor al cliente:
 | `TV_PAIRING_CODE` | Código para emparejar la TV. Con `https://` es obligatorio y de 10 caracteres o más |
 | `TRUST_PROXY` | `true` solo si hay un proxy delante y el puerto no está publicado: el límite de intentos usa la última dirección pública de `X-Forwarded-For` |
 
-Una sola instancia por volumen: la partida activa vive en memoria. Despliegue: `docs/despliegue.md`.
+Una sola instancia por volumen: las salas activas viven en memoria. Despliegue: `docs/despliegue.md`.
 
 ## 11. Handoff
 | Orden | Entrega | Recibe | Se acepta cuando |
