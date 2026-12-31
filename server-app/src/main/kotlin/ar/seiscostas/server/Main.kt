@@ -202,7 +202,7 @@ private val ASSETS = mapOf(
     "help.html" to ContentType.Text.Html, "help.js" to ContentType.Text.JavaScript, "rules.js" to ContentType.Text.JavaScript,
     "awake.js" to ContentType.Text.JavaScript, "quieto.mp4" to ContentType.Video.MP4, "regreso.mp4" to ContentType.Video.MP4,
     "intro.js" to ContentType.Text.JavaScript, "bienvenida.mp4" to ContentType.Video.MP4, "faros.jpg" to ContentType.Image.JPEG,
-    "bruma.png" to ContentType.Image.PNG,
+    "bruma.png" to ContentType.Image.PNG, "faro-ambar.mp4" to ContentType.Video.MP4, "faro-magenta.mp4" to ContentType.Video.MP4,
 )
 
 /** Solo se sirven los archivos de la lista. */

@@ -10,3 +10,6 @@ data/
 
 # Editor
 .idea/
+# Fotos y videos originales de las animaciones: quedan solo en la PC
+docs/diseno/animaciones/fotos/
+docs/diseno/animaciones/clips/

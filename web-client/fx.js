@@ -103,6 +103,24 @@ function nextBanner() {
   run(el, [{ transform: at(.5), opacity: 0 }, { transform: at(1.06), opacity: 1, offset: .12 }, { transform: at(1), opacity: 1, offset: .2 }, { transform: at(1), opacity: 1, offset: .88 }, { transform: at(.9), opacity: 0 }], { duration: b.ms })
   setTimeout(() => { showing = false; nextBanner() }, b.ms)
 }
+/** Clips de la TV por construcción y jugador (docs/diseno/animaciones/prompts.md). Donde falta uno queda la animación de siempre. */
+const CLIPS = { LIGHTHOUSE: ['faro-ambar.mp4', 'faro-magenta.mp4'] }
+const CLIP_WAIT = 2000 // si tarda más en arrancar, la jugada ya pasó y no se muestra
+let clip
+export function dropClip() { clip?.remove(); clip = null }
+/** Tapa la pantalla lo que dura el video, sin frenar el juego. Una tecla o un toque lo saltea. */
+function showClip(src, icon, text) {
+  if (!src || clip || calm.matches) return
+  const v = h('video', { src: '/assets/' + src, preload: 'auto', playsinline: true }), el = h('div', { class: 'clip' }, v, h('p', {}, icon, h('b', {}, text)))
+  const drop = () => { if (clip === el) dropClip() }
+  const leave = () => { if (clip === el) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = drop }
+  v.muted = true // sin esto los navegadores no lo arrancan solo
+  v.addEventListener('playing', () => { el.classList.add('on'); setTimeout(drop, 8000) }, { once: true }) // red de seguridad si se cuelga a mitad
+  v.addEventListener('ended', leave); v.addEventListener('error', drop)
+  setTimeout(() => el.classList.contains('on') || drop(), CLIP_WAIT)
+  layer.append(clip = el); v.play()?.catch(drop)
+}
+for (const t of ['keydown', 'click']) addEventListener(t, e => { if (clip?.classList.contains('on')) { e.preventDefault(); e.stopImmediatePropagation(); dropClip() } }, { capture: true })
 function confetti(color) {
   if (calm.matches) return
   for (let i = 0; i < 36; i++) {
@@ -165,10 +183,15 @@ export function play(prev, next) {
       banner(awardIcon(e.kind), e.kind === 'COAST_GUARD' ? 'Guardia costera' : 'Gran travesía', `${mine(e.actor) ? '¡Es tuya!' : 'Es de ' + name(e.actor)} +2 PV`, COLORS[e.actor], { big: true, ms: 2600 })
       effect(`[data-a="${e.kind}"]`, POP, 700, 300)
     }
-    if (e.kind === 'WIN') { later(0, clearBanners); banner(badge(e.actor), mine(e.actor) ? '¡Ganaste!' : `¡Ganó ${name(e.actor)}!`, `${e.amount} puntos de victoria`, COLORS[e.actor], { big: true, ms: WIN_MS }); confetti(COLORS[e.actor]) }
+    if (e.kind === 'WIN') { dropClip(); later(0, clearBanners); banner(badge(e.actor), mine(e.actor) ? '¡Ganaste!' : `¡Ganó ${name(e.actor)}!`, `${e.amount} puntos de victoria`, COLORS[e.actor], { big: true, ms: WIN_MS }); confetti(COLORS[e.actor]) }
   }
   // Fichas nuevas y la Bruma, por diferencia de tablero.
-  b.board.vertices.forEach((v, i) => { if (v.building !== a.board.vertices[i]?.building) effect(`[data-k="v${v.id}"]`, DROP, 520) })
+  const won = events.some(e => e.kind === 'WIN') // el festejo va primero
+  b.board.vertices.forEach((v, i) => {
+    if (v.building === a.board.vertices[i]?.building) return
+    effect(`[data-k="v${v.id}"]`, DROP, 520)
+    if (!phone && !won && v.building === 'LIGHTHOUSE') showClip(CLIPS.LIGHTHOUSE[v.owner], badge(v.owner), `${name(v.owner)} construyó un faro`)
+  })
   b.board.edges.forEach((x, i) => { if (x.owner !== a.board.edges[i]?.owner) effect(`[data-k="e${x.id}"]`, DROP, 520) })
   if (a.board.mistHexId !== b.board.mistHexId) {
     const o = a.board.hexes[a.board.mistHexId], n = b.board.hexes[b.board.mistHexId]

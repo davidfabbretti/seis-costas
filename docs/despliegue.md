@@ -74,7 +74,7 @@ Después, poner a propósito un código equivocado en `/tv` y mirar *Logs* en Co
 | `./gradlew test` | Reglas, bots, guardado y servidor |
 | `node tools/mesa.mjs <url> <código>` | Cuatro celulares y dos TV a la vez, con cortes y comandos repetidos |
 | `node tools/smoke.mjs <url> <código> [contenedor]` | Partida completa; con contenedor, lo mata y reanuda |
-| `node tools/e2e.mjs <url> <código> <carpeta>` | Pantallas de TV y celular en Chrome |
+| `node tools/e2e.mjs <url> <código> <carpeta>` | Pantallas de TV y celular en Chrome. Con un servidor recién creado y `BOT_DELAY_MS=20`; con la pausa normal de los bots la partida no termina a tiempo |
 | `tools/nube.sh` | Despliegue de la nube en esta PC: Nginx → Traefik → contenedor, con HTTPS y WSS |
 
 `mesa`, `smoke` y `e2e` abren una partida nueva y dejan en segundo plano la que esté activa: no correrlos contra el servidor donde se está jugando.

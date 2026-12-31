@@ -1,6 +1,6 @@
 import { credit, hasPhone, COLORS, COSTS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
 import { createBoard, badge, pieceIcon, costIcons, awards } from './board.js'
-import { play, replay, WIN_MS } from './fx.js'
+import { play, replay, dropClip, WIN_MS } from './fx.js'
 import { welcome, leave } from './intro.js'
 import { awake } from './awake.js'
 
@@ -34,7 +34,7 @@ function pair(error) {
 }
 /** Menú. Se actualiza solo: si otra pantalla abre una partida, aparece primera para unirse. */
 async function home() {
-  link?.close(); link = view = last = null; cheer = clearTimeout(cheer); ending = false; awake(false); welcome()
+  link?.close(); dropClip(); link = view = last = null; cheer = clearTimeout(cheer); ending = false; awake(false); welcome()
   const mine = quit()
   let games, failed = false, joined = new Set()
   const go = body => async () => { try { game = await api('/api/games', body, token); start() } catch (x) { if (x.code === 'GAME_LIVE') return taken(body); toast(x.message); if (x.status === 404) home() } }
