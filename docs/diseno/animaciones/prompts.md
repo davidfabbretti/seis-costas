@@ -58,10 +58,10 @@ Edit this exact photograph. Keep the camera, framing, shapes, lights, islets, ro
 Si la conversación ya tiene varias fotos, empezar con «Go back to the photograph with ...» para indicar cuál.
 
 ## 5. Video (Gemini, «Crear vídeo»)
-Adjuntar la foto inicial y la final, en ese orden. 16:9, 3 segundos si deja elegir; si no, se recorta después. Los textos son cortos a propósito: con el video de bienvenida Gemini rechazó uno largo.
+Adjuntar la foto inicial y la final, en ese orden. 16:9. Gemini siempre entrega 10 segundos: se pide que la acción termine en los primeros 3 y después se recorta. Los textos son cortos a propósito: con el video de bienvenida Gemini rechazó uno largo.
 
 ```text
-Smooth transition from the first image to the second image. Realistic night seascape, locked-off camera, one continuous shot, 3 seconds. {ACTION} The final image is reached early and holds still for the last half second. Gentle waves. No text, no people, no camera movement, no cuts.
+Smooth transition from the first image to the second image. Realistic night seascape, locked-off camera, one continuous shot. {ACTION} The whole transformation is fast and is completely finished within the first 3 seconds; after that the final image holds still. Gentle waves. No text, no people, no camera movement, no cuts.
 ```
 
 ## 6. Textos por evento
@@ -137,3 +137,4 @@ Las fotos (`fotos/`) y los videos originales (`clips/`) no se suben al repositor
 - En la TV: `web-client/faro-ambar.mp4` son los primeros 3,5 s. `web-client/faro-magenta.mp4` salió más lento: va del segundo 1 al 6,9 al doble de velocidad, más medio segundo quieto. Originales en `clips/`. Hay que mirar cada clip antes de recortarlo.
 - Para sumar uno: el archivo en `web-client/`, su nombre en `CLIPS` (`fx.js`) y en `ASSETS` (`Main.kt`), y en la lista de `ServerTest`. El jugador sin clip conserva la animación de siempre.
 - Se usa MP4 y no GIF: el mismo clip pesa 0,7 MB contra 21,9 MB, y el GIF deja granulado el cielo.
+- 2026-12-31: clips turquesa y hueso hechos e integrados, con el prompt nuevo de la sección 5: van del segundo 0,6 al 4,1, sin acelerar. **El faro está completo en los cuatro colores.** Visto en el navegador de la PC; falta en una TV real.

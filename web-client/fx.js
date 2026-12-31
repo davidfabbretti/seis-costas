@@ -104,7 +104,7 @@ function nextBanner() {
   setTimeout(() => { showing = false; nextBanner() }, b.ms)
 }
 /** Clips de la TV por construcción y jugador (docs/diseno/animaciones/prompts.md). Donde falta uno queda la animación de siempre. */
-const CLIPS = { LIGHTHOUSE: ['faro-ambar.mp4', 'faro-magenta.mp4'] }
+const CLIPS = { LIGHTHOUSE: ['faro-ambar.mp4', 'faro-magenta.mp4', 'faro-turquesa.mp4', 'faro-hueso.mp4'] }
 const CLIP_WAIT = 2000 // si tarda más en arrancar, la jugada ya pasó y no se muestra
 let clip
 export function dropClip() { clip?.remove(); clip = null }

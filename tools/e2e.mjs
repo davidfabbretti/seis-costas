@@ -252,10 +252,10 @@ for (const reduced of [false, true]) {
     await sleep(2600)
   }
 }
-// Clip del faro en la TV: se ve, se va solo, una tecla lo saltea sin apretar nada y sin video de ese jugador no aparece.
+// Clip del faro en la TV: se ve, se va solo, una tecla lo saltea sin apretar nada y cada jugador tiene el suyo.
 await tv.ev(`import('/assets/fx.js').then(m=>window.fxm=m)`); await tv.until('window.fxm', 'fx.js en la TV')
 const built = owner => tv.ev(`const v=b=>({phase:'BUILD',turn:5,activePlayerId:${owner},dice:[],log:[],players:['Ana','Marea','Coral','Bruno'].map((name,id)=>({id,name,publicPoints:2})),board:{hexes:[],vertices:[{id:0,x:0,y:0,owner:${owner},building:b}],edges:[],mistHexId:0}});fxm.play(v('SHELTER'),v('LIGHTHOUSE'));return !!document.querySelector('#fx .clip')`)
-if (await built(3)) problems.push('Se abrió un clip que no existe')
+for (const p of [1, 2, 3]) { await built(p); await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>.1`, 'clip del faro del jugador ' + p); await tv.ev('fxm.dropClip()') }
 if (!await built(0)) problems.push('No se abre el clip del faro')
 await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>1.6`, 'clip del faro'); await tv.shot('tv-clip-faro')
 if (!await tv.ev(`const r=document.querySelector('.clip').getBoundingClientRect();return getComputedStyle(document.querySelector('.clip')).opacity==='1'&&r.width===innerWidth&&r.height===innerHeight&&/Ana construyó un faro/.test(document.querySelector('.clip').textContent)`)) problems.push('El clip del faro no se ve, no ocupa la pantalla o no nombra al jugador')
