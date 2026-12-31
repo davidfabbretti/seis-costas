@@ -62,6 +62,8 @@ for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
 // Ranking: entra completo en cada tamaño y Atrás vuelve al menú, con el foco donde estaba.
 /** Mientras se ve un clip, el primer toque lo saltea en vez de apretar el botón. */
 const noClip = () => tv.until(`!document.querySelector('#fx .clip')`, 'fin del clip')
+/** Una jugada de último momento puede traer su clip con la partida ya en pausa: se espera también ese. */
+const pause = async what => { await noClip(); await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, what); await noClip() }
 await tv.click('Ranking'); await tv.until(`document.querySelector('#rank')&&document.activeElement.id==='keep'`, 'ranking')
 for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-ranking-' + w)
@@ -153,7 +155,7 @@ const joinCode = (await tv.ev(`return document.querySelector('.url').textContent
 const ws2 = new WebSocket(base.replace('http', 'ws') + '/ws'); ws2.onopen = () => ws2.send(JSON.stringify({ v: 1, type: 'hello', gameId: other.gameId, role: 'PLAYER', token: other.playerToken }))
 for (const i of [2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar con dos'); await tv.click('Empezar'); await tv.until(`document.querySelector('#robot0')`, 'robot')
-await noClip(); await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, 'pausa con robots')
+await pause('pausa con robots')
 if (!await tv.ev(`return document.querySelectorAll('button.robot').length===2&&document.querySelectorAll('span.robot.on').length===2&&!document.querySelector('#seats')`)) errors.push('Los robots no coinciden con los asientos')
 await tv.ev(`const b=document.querySelector('#robot0');b.focus();b.click()`); await tv.until(`document.querySelector('#robot0.on[aria-pressed=true]')&&document.activeElement.id==='robot0'&&document.querySelector('#robot1').disabled`, 'robot encendido')
 if (!await tv.ev(`return [...document.querySelectorAll('.robot')].every(x=>getComputedStyle(x.querySelector('path')).stroke!==getComputedStyle(x.classList.contains('on')?x:x.closest('.player')).backgroundColor)`)) errors.push('El dibujo del robot no se distingue del fondo')
@@ -338,7 +340,7 @@ for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
 await tv.click('Otra partida'); await tv.until(`document.querySelector('#pause')&&!document.querySelector('.final')`, 'otra partida en la TV')
 await ph.until(`/refugio|Juega/.test(document.querySelector('.status').textContent)`, 'otra partida en el celular'); await tv.shot('tv-otra'); await ph.shot('celular-otra')
 if (await tv.ev(`return document.querySelector('.player .who b').textContent`) !== '<b>Ana</b>') problems.push('Otra partida no conserva los nombres')
-await noClip(); await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, 'pausa de la otra'); await tv.click('Terminar partida'); await tv.until(`document.activeElement.id==='keep'`, 'confirmar'); await tv.click('Sí, terminar')
+await pause('pausa de la otra'); await tv.click('Terminar partida'); await tv.until(`document.activeElement.id==='keep'`, 'confirmar'); await tv.click('Sí, terminar')
 await tv.until(`document.querySelector('.final')`, 'final sin ganador')
 // Terminar una partida en curso: queda sin ganador en la TV y en el celular, y no se ofrece reanudarla.
 await tv.click('Menú'); await tv.until(`document.querySelector('#new')`, 'menú final')
@@ -356,7 +358,7 @@ if (!await tv.ev(`return seisCostas.back()&&!!document.querySelector('#pause')`)
 await ph.cdp('Page.navigate', { url: 'about:blank' })
 await tv.until(`document.querySelector('.status').textContent.startsWith('Esperando un celular')`, 'la espera sin celulares'); await tv.shot('tv-espera')
 const past = await ph.cdp('Page.getNavigationHistory'); await ph.cdp('Page.navigateToHistoryEntry', { entryId: past.entries[past.currentIndex - 1].id }); await tv.until(`!document.querySelector('.status').textContent.startsWith('Esperando un celular')`, 'seguir al volver el celular'); await ph.until(`document.querySelector('.hand')`, 'mano al volver')
-await noClip(); await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, 'Terminar partida')
+await pause('Terminar partida')
 if (!await tv.ev(`return document.querySelector('#awake').paused`)) problems.push('En pausa la TV no puede descansar')
 await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-pausa')
 await tv.click('Terminar partida'); await tv.until(`document.activeElement.id==='keep'`, 'confirmar en la partida'); await sleep(150); await tv.shot('tv-terminar')

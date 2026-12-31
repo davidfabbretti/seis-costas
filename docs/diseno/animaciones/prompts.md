@@ -147,3 +147,5 @@ Las fotos (`fotos/`) y los videos originales (`clips/`) no se suben al repositor
 - 2026-12-31: la victoria pasa a durar 10 s (pedido del usuario): va el original entero, con sus dos tandas de fuegos.
 - 2026-12-31: `pasarela` en la TV, a pantalla completa como los demás (decisión del usuario); si enseguida pasa otra cosa con video, le cede el lugar. Por ahora es un fundido mudo de 3 s con la pasarela del frente recortada de las fotos de `travesia` (recorte 760×428 desde 926,950). Faltan sus fotos propias y sus videos.
 - Corrección sobre la cuota: las fotos **sí** la gastan. Es una sola bolsa por franja horaria para fotos y videos, más un límite semanal; se ve en gemini.google.com/usage.
+- 2026-12-31: **`travesia` completa en los cuatro colores, con video y sonido.** Recortes de 3,6 s, sin acelerar, desde el segundo 0 (ámbar), 0,2 (magenta y turquesa) y 0,6 (hueso). Faltan los videos de `guardia` y `pasarela`, que siguen con el fundido de fotos.
+- Cuota medida: cada video gasta cerca del 24 % de la franja horaria, así que entran cuatro por franja (un evento completo). Se pueden pedir a la vez, en pestañas distintas.
