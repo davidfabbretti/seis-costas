@@ -71,7 +71,8 @@ En `{SCENE}` y `{ACTION}`, `{COLOR}` es el del jugador.
 ### `pasarela`
 - `{SCENE}`: `a sturdy wooden plank footbridge with rope railings, its planks painted {COLOR}, joins two rocky islets, one at each side of the frame.`
 - `{CHANGE}`: `remove the footbridge and its posts completely, leaving open water between the two islets.`
-- `{ACTION}`: `The {COLOR} planks fly in and lock into place one after another from left to right, the ropes pull tight and the finished footbridge sways once.`
+- `{ACTION}`: `{COLOR} wooden planks fly in and lock into place one after another from left to right, the railings snap onto the finished footbridge and its four {COLOR} lanterns light up.`
+- No se usaron la escena ni las guías: la foto final es la pasarela del frente de `travesia-<jugador>-fin` (recorte 760×428 desde 926,950, llevado a 1280×720), con barandas de madera y faroles. Se generó solo la inicial, sin pasarela, que sirve para los cuatro.
 
 ### `refugio`
 - `{SCENE}`: `a small low dome-shaped shelter of weathered plaster painted {COLOR}, with three small glowing windows and the emblem above them, stands on a rocky islet.`
@@ -150,3 +151,4 @@ Las fotos (`fotos/`) y los videos originales (`clips/`) no se suben al repositor
 - 2026-12-31: **`travesia` completa en los cuatro colores, con video y sonido.** Recortes de 3,6 s, sin acelerar, desde el segundo 0 (ámbar), 0,2 (magenta y turquesa) y 0,6 (hueso). Faltan los videos de `guardia` y `pasarela`, que siguen con el fundido de fotos.
 - Cuota medida: cada video gasta cerca del 24 % de la franja horaria, así que entran cuatro por franja (un evento completo). Se pueden pedir a la vez, en pestañas distintas.
 - 2027-01-01: **`guardia` completa en los cuatro colores, con video y sonido.** Recortes sin acelerar: 3,6 s desde el segundo 0,2 (ámbar y magenta), 4 s desde el 0,3 (turquesa, que termina más tarde) y 3,5 s desde el 0 (hueso, porque después se le apaga un farol). Solo `pasarela` sigue con el fundido de fotos.
+- 2027-01-01: **`pasarela` completa en los cuatro colores, con video y sonido.** Recortes sin acelerar desde el segundo 0: 3,8 s (ámbar, magenta y hueso) y 4 s (turquesa, por el destello de los faroles). En el ámbar original vuelven a volar tablones en el segundo 6, que queda afuera. Una sola foto nueva, que gastó el 1 % de la franja. Ya no queda ningún evento con fundido de fotos.

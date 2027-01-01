@@ -238,11 +238,14 @@ while (Date.now() < stop) {
       if (g.rows < (w < 1000 ? 1 : 2) || g.cut || !g.ok || !g.costos) errors.push(`Jugadas mal acomodadas en ${w}x${hh}: ${JSON.stringify(g)}`)
       if (w === 1440) await tv.shot('tv-baja')
       if (w === 960) { // hay TV que informan este tamaño y además fuerzan un modo oscuro que invierte los colores claros
+        const fx = show => tv.ev(`document.querySelector('#fx').style.visibility='${show ? '' : 'hidden'}'`)
+        await fx(false) // un video a pantalla completa taparía los costos y cambiaría entre una captura y la otra
         await tv.shot('tv-960')
         const clip = await tv.ev(`const r=document.querySelector('.costs .cost:nth-child(4) .units').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1}`)
         const photo = async on => { await tv.cdp('Emulation.setAutoDarkModeOverride', on ? { enabled: true } : {}); await sleep(200); return (await tv.cdp('Page.captureScreenshot', { clip })).data }
         let same = false; for (let i = 0; i < 4 && !same; i++) same = await photo(true) === await photo(false) // una animación puede pasar por encima
         if (!same) errors.push('El modo oscuro automático cambia los colores')
+        await fx(true)
       }
     }
     await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await ph.click('Mesa'); await ph.shot('celular-mesa'); await ph.click('Ayuda'); await ph.shot('celular-ayuda'); await ph.click('Costos'); await ph.shot('celular-costos')
