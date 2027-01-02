@@ -59,7 +59,7 @@ Se usan términos genéricos; los nombres visibles en el juego están en `identi
 
 ## Bonificaciones y final
 - **V1** Ruta más larga (2 PV): primera ruta continua de 5 o más carreteras, sin sumar bifurcaciones. Una construcción ajena la corta. Pasa a quien la supere.
-- **V2** Mayor ejército (2 PV): primero con 3 caballeros jugados. No cambia de dueño: ver X12, que reemplaza al reglamento en este punto.
+- **V2** Mayor ejército (2 PV): primero con 3 caballeros jugados. Pasa de inmediato a quien juegue más que su dueño; empatar no alcanza.
 - **V3** Gana quien tiene 10 o más PV en su propio turno, ya sea al comenzarlo o durante él.
 
 ## Reglas de la casa: el PDF no las define
@@ -76,7 +76,7 @@ El PDF remite a un manual aparte que no está en `docs/`. Estas reglas fueron **
 - **X9** Puertos en posiciones fijas propias de este juego (ver `fase-1-contratos.md`), con los tipos sorteados en cada partida.
 - **X10** Un mismo recurso no puede estar en ambos lados de una oferta entre jugadores.
 - **X11** La carta de 2 carreteras gratis se puede jugar si es posible colocar al menos una; la que no se pueda colocar se pierde.
-- **X12** (confirmada el 2026-12-29, reemplaza parte de V2) El mayor ejército es fijo: lo gana el primero en jugar 3 caballeros y lo conserva hasta el final, aunque otro juegue más.
+- **X12** (anulada por el usuario el 2027-01-02) Entre el 2026-12-29 y esa fecha el mayor ejército quedaba fijo para el primero en jugar 3 caballeros. Ahora rige V2, como en el reglamento: se lo lleva quien juegue más que su dueño.
 - **X13** (confirmada el 2026-12-29) La TV puede terminar una partida antes de que alguien gane: queda sin ganador y no se puede reanudar.
 - **X14** (pedida el 2026-12-29) No se juega solo entre bots: tiene que haber al menos un celular conectado y jugando. Sin él, la partida no empieza, y si ya empezó, los bots esperan hasta que vuelva alguno. No se puede ceder a un bot el último asiento jugado desde un celular.
 

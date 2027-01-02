@@ -37,7 +37,7 @@ const SECTIONS = [
   ['Las cartas', () => [Object.entries(CARDS).map(([k, [name, text]]) => h('div', { class: 'ritem' }, h('span', { class: 'count' }, `×${CARD_COUNT[k]}`), h('div', {}, b(name), p(text)))),
     p('Se juega una por turno y nunca en el mismo turno en que la compraste. Las Leyendas no se juegan: suman en secreto.')]],
   ['Los dos logros', () => [item(awardIcon('GREAT_CROSSING'), 'Gran travesía · 2 puntos', 'Para quien primero una 5 pasarelas seguidas, sin contar ramas. Te la quita quien haga una más larga, y se puede cortar construyendo en el medio.'),
-    item(awardIcon('COAST_GUARD'), 'Guardia costera · 2 puntos', 'Para quien primero juegue 3 Vigías. Queda fija hasta el final.')]],
+    item(awardIcon('COAST_GUARD'), 'Guardia costera · 2 puntos', 'Para quien primero juegue 3 Vigías. Te la quita quien juegue más que vos.')]],
   ['Los puntos', () => [list('Refugio: 1 punto.', 'Faro: 2 puntos.', 'Leyenda: 1 punto.', 'Gran travesía y Guardia costera: 2 puntos cada una.')]],
   ['Pausas y cortes', () => [list(
     'Desde la TV se puede pausar. La partida se guarda sola y se retoma con “Reanudar”.',

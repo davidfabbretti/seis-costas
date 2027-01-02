@@ -52,9 +52,9 @@ export const dieFace = n => s('svg', { viewBox: '-28 -28 56 56' }, s('rect', { x
 const AWARD = { GREAT_CROSSING: ['M-14,7Q0,-11 14,7', 'M-14,7v5M-5,-1v11M5,-1v11M14,7v5'], COAST_GUARD: ['M-14,8L9,-8', 'M9,-13L15,-4M-2,3L2,13M-2,3L-8,13'], MIST: ['M1,1C6,-4 -4,-9 -8,-3C-14,8 3,15 12,7C22,-4 10,-19 -4,-16'] }
 export const awardIcon = k => s('svg', { viewBox: '-26 -26 52 52', class: 'medal', 'aria-hidden': 'true' }, s('circle', { r: 23, fill: k === 'MIST' ? '#DCE8F2' : '#FFD884', stroke: DARK, 'stroke-width': 3 }),
   AWARD[k].map((d, i) => s('path', { d, fill: 'none', stroke: INK, 'stroke-width': i ? 3 : 5, 'stroke-linecap': 'round' })))
-/** Los dos logros: quién los tiene o cómo se consiguen (V1, V2 y X12). */
+/** Los dos logros: quién los tiene o cómo se consiguen (V1 y V2). */
 export const awards = players => [['GREAT_CROSSING', 'Gran travesía', 'hasGreatCrossing', '5 pasarelas seguidas', o => `${plural(o.crossingLength, 'pasarela', 'pasarelas')}`],
-  ['COAST_GUARD', 'Guardia costera', 'hasCoastGuard', 'Primero con 3 Vigías', () => 'hasta el final']].map(([k, name, has, rule, note]) => {
+  ['COAST_GUARD', 'Guardia costera', 'hasCoastGuard', 'Primero con 3 Vigías', o => plural(o.lookoutsPlayed, 'Vigía', 'Vigías')]].map(([k, name, has, rule, note]) => {
   const o = players.find(p => p[has])
   return h('div', { class: `award${o ? ' won' : ''}`, 'data-a': k, vars: o && { '--p': COLORS[o.id] } }, awardIcon(k), h('div', {}, h('b', {}, name), h('small', {}, o ? `${o.name} · ${note(o)}` : rule), h('small', { class: 'worth' }, o ? '+2 PV' : 'Libre · 2 PV')))
 })
