@@ -2,11 +2,13 @@ import { credit, hasPhone, RES, KINDS, CARDS, COSTS, h, mount, plural, toast, ap
 import { createBoard, resIcon, badge, pieceIcon, costIcons, awardIcon, awards } from './board.js'
 import { play, replay } from './fx.js'
 import { rules } from './rules.js'
+import { createChat } from './chat.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas'
 let urlCode = location.pathname.match(/^\/j\/([^/]+)/)?.[1]?.toUpperCase() ?? ''
 let me = storage.get(KEY), link, view, last, online = false, selected = null, sheet = null, draft = {}, turnSeen
 const board = createBoard('Tablero de la partida')
+const chat = createChat(text => link.act({ type: 'CHAT', text }), () => render())
 
 /** Asientos por código de sala, para volver a cualquiera de las últimas. */
 const SEATS = 'asientos', seatIn = code => me?.joinCode === code ? me : storage.get(SEATS)?.[code]
@@ -27,6 +29,7 @@ function leaveRoom() { urlCode = ''; history.replaceState(null, '', '/') }
 /** [typed] conserva lo escrito al volver de la confirmación. */
 function joinScreen(error, typed = {}) {
   let busy = false
+  view = null; chat.reset()
   const code = h('input', { id: 'code', value: typed.code ?? urlCode, maxlength: 6, autocapitalize: 'characters', autocomplete: 'off', required: true })
   const name = h('input', { id: 'name', maxlength: 16, autocomplete: 'nickname', required: true, value: typed.name ?? storage.get('nombre') ?? '' })
   const msg = h('p', { class: 'error', role: 'alert' }, error ?? '')
@@ -66,13 +69,14 @@ function confirmName({ code, name, games }, typed, yes, msg, back) {
   app.querySelector('h1').focus()
 }
 function start() {
-  link?.close(); view = last = null
+  link?.close(); view = last = null; chat.reset()
   mount(app, h('p', { class: 'center' }, 'Conectando…'))
   link = connect({
     ...me, role: 'PLAYER', token: me.playerToken,
     onState: v => { const prev = last; view = last = v; online = true; render(); play(prev, v) },
     onStatus: ok => { online = ok; if (!ok) last = null; if (view) render() },
     onFatal: code => {
+      view = null; chat.close()
       if (code === 4409) mount(app, h('div', { class: 'center' }, h('p', {}, 'Abriste la partida en otra pestaña o dispositivo.'), h('button', { class: 'main', onclick: start }, 'Usar este')))
       else { forget(); joinScreen('Tu lugar en esa partida ya no existe.') }
     },
@@ -189,6 +193,8 @@ function render() {
   const content = online ? sheetContent() : null
   if (!content && sheet) { sheet = null; draft = {} }
   const offers = p.offers.filter(o => o.from === view.playerId || ((o.to === null || o.to === view.playerId) && !o.rejectedBy.includes(view.playerId)))
+  chat.update(p.chat ?? [], p.players, view.playerId, status(opts))
+  const unread = chat.unread()
   const btn = (label, a, cls = '') => h('button', { class: cls, onclick: typeof a === 'function' ? a : () => act(a) }, label)
   const scroll = app.querySelector('.sheet')?.scrollTop ?? 0
 
@@ -207,7 +213,8 @@ function render() {
       l.offer && btn('Proponer', () => open('offer')), Object.keys(l.bankRates).length > 0 && btn('Banco', () => open('bank')),
       (l.roll || l.endTurn) && h('button', { class: 'buy', disabled: !l.buyCard, onclick: () => act({ type: 'BUY_CARD' }) }, 'Comprar carta', cardBlock() && h('small', {}, cardBlock())), l.startBuild && btn('Ir a construir', { type: 'START_BUILD' }, 'main'),
       l.endTurn && !l.startBuild && btn('Terminar turno', { type: 'END_TURN' }, selected ? '' : 'main')),
-    h('nav', {}, btn(`Cartas (${view.cards.length})`, () => open('cards')), btn('Costos', () => open('costs')), btn('Mesa', () => open('table')), btn('Ayuda', () => open('help'))),
+    h('nav', {}, btn(`Cartas (${view.cards.length})`, () => open('cards')), btn('Costos', () => open('costs')), btn('Mesa', () => open('table')), btn('Ayuda', () => open('help')),
+      h('button', { id: 'chat', class: unread ? 'main' : '', 'aria-label': unread ? `Chat, ${unread} sin leer` : 'Chat', onclick: () => chat.open() }, unread ? `Chat ${unread > 9 ? '9+' : unread}` : 'Chat')),
     content && h('div', { class: 'veil', onclick: e => { if (content[1] && e.target === e.currentTarget) open(null) } }, h('section', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': content[0] },
       h('h2', {}, content[0], content[1] && h('button', { class: 'close', 'aria-label': 'Cerrar', onclick: () => open(null) }, '×')), content.slice(2))))
   const sh = app.querySelector('.sheet'); if (sh) sh.scrollTop = scroll

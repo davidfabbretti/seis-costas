@@ -51,6 +51,9 @@ data class PlayCard(
 
 @Serializable @SerialName("END_TURN") data object EndTurn : PlayerAction
 
+/** Mensaje de un jugador para toda la sala. No es una jugada: se puede mandar en cualquier fase. */
+@Serializable @SerialName("CHAT") data class Chat(val text: String) : Action
+
 @Serializable @SerialName("ADD_BOT") data class AddBot(val seat: PlayerId) : TableAction
 @Serializable @SerialName("START_GAME") data object StartGame : TableAction
 @Serializable @SerialName("PAUSE") data object Pause : TableAction

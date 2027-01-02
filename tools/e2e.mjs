@@ -161,6 +161,22 @@ await guest.ev(`document.querySelector('#name').value='Invitada'`); await guest.
 const post = async (path, body) => (await fetch(base + path, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } })).json()
 const joinCode = (await tv.ev(`return document.querySelector('.url').textContent`)).split('/').pop(), other = await post('/api/join', { joinCode, name: 'Otra' })
 const ws2 = new WebSocket(base.replace('http', 'ws') + '/ws'); ws2.onopen = () => ws2.send(JSON.stringify({ v: 1, type: 'hello', gameId: other.gameId, role: 'PLAYER', token: other.playerToken }))
+// Chat: lo escribe un celular, lo ven los demás y la TV. Un mensaje ajeno no borra lo que se está escribiendo.
+await new Promise(r => { const t = setInterval(() => { if (ws2.readyState === 1) { clearInterval(t); r() } }, 20) })
+const say2 = text => ws2.send(JSON.stringify({ v: 1, type: 'command', gameId: other.gameId, cmdId: 'chat' + text.length, action: { type: 'CHAT', text } }))
+await sleep(200); say2('<i>¿Arrancamos?</i>')
+await guest.until(`document.querySelector('#chat.main')?.textContent==='Chat 1'&&/^Otra: <i>¿Arrancamos/.test(document.querySelector('#toast.on')?.textContent)`, 'aviso de mensaje nuevo'); await guest.shot('celular-chat-aviso')
+if (!await guest.ev(`return document.documentElement.scrollWidth<=320&&[...document.querySelectorAll('nav button')].every(b=>b.scrollWidth<=b.clientWidth)`)) errors.push('Los botones de abajo no entran en 320')
+await guest.ev(`document.querySelector('#chat').click()`); await guest.until(`document.querySelector('.chat:not([hidden]) .talk li span')?.textContent==='<i>¿Arrancamos?</i>'&&document.activeElement.id==='say'&&!document.querySelector('#chat.main')&&!document.querySelector('#toast.on')`, 'chat abierto')
+await guest.ev(`window.sayNode=document.querySelector('#say');sayNode.value='a medio escribir'`); say2('Dale'); await guest.until(`document.querySelectorAll('.talk li').length===2`, 'segundo mensaje')
+if (!await guest.ev(`return document.activeElement===sayNode&&sayNode.value==='a medio escribir'`)) errors.push('Un mensaje ajeno interrumpe lo que se escribe')
+await guest.ev(`sayNode.value='${'Listo, entro con todo. '.repeat(6).slice(0, 119)}!';document.querySelector('.chat form').requestSubmit()`); await guest.until(`document.querySelector('.talk .mine')&&sayNode.value===''`, 'mensaje propio'); await guest.shot('celular-chat')
+await tv.until(`document.querySelectorAll('.lobby .says li').length===2`, 'chat en la sala de la TV')
+for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
+  await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(120); await tv.shot('tv-chat-sala-' + w)
+  if (!await tv.ev(`const a=document.querySelector('.says').getBoundingClientRect();return a.bottom<=innerHeight&&a.right<=innerWidth&&[...document.querySelectorAll('.lobby button,.lobby .row>*,.lobby h1,.qr,.url')].every(x=>{const r=x.getBoundingClientRect();return r.right<=a.left||r.bottom<=a.top||r.left>=a.right||r.top>=a.bottom})`)) errors.push('El chat tapa algo de la sala en ' + w)
+}
+await guest.ev(`document.querySelector('.chat .close').click()`); if (!await guest.ev(`return document.querySelector('.chat').hidden`)) errors.push('El chat no se cierra')
 for (const i of [2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar con dos'); await tv.click('Empezar'); await tv.until(`document.querySelector('#robot0')`, 'robot')
 await pause('pausa con robots')
@@ -168,8 +184,10 @@ if (!await tv.ev(`return document.querySelectorAll('button.robot').length===2&&d
 await tv.ev(`const b=document.querySelector('#robot0');b.focus();b.click()`); await tv.until(`document.querySelector('#robot0.on[aria-pressed=true]')&&document.activeElement.id==='robot0'&&document.querySelector('#robot1').disabled`, 'robot encendido')
 if (!await tv.ev(`return [...document.querySelectorAll('.robot')].every(x=>getComputedStyle(x.querySelector('path')).stroke!==getComputedStyle(x.classList.contains('on')?x:x.closest('.player')).backgroundColor)`)) errors.push('El dibujo del robot no se distingue del fondo')
 await guest.until(`/Un bot está jugando por vos|pausa/.test(document.querySelector('.status').textContent)`, 'aviso en el celular')
+say2('En la partida también se escribe, hasta ciento veinte letras, y se tiene que leer entero en la TV sin tapar nada.'); await tv.until(`[...document.querySelectorAll('.table aside .says li')].some(x=>/sin tapar nada/.test(x.textContent))`, 'chat durante la partida')
 for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-robots-' + w)
+  if (!await tv.ev(`const a=document.querySelector('.table .says'),r=a?.getBoundingClientRect(),f=a?.firstChild.getBoundingClientRect();return !a||/sin tapar nada/.test(a.firstChild.textContent)&&f.top>=r.top-1&&f.bottom<=r.bottom+1&&r.bottom<=document.querySelector('.costs').getBoundingClientRect().top`)) errors.push('El chat no entra en ' + w)
   if (!await tv.ev(`const b=[...document.querySelectorAll('.btns button')].map(x=>x.getBoundingClientRect());return b.every(r=>r.top===b[0].top&&r.bottom<=innerHeight&&r.right<=innerWidth)&&new Set([...document.querySelectorAll('.player')].map(x=>Math.round(x.getBoundingClientRect().height))).size===1&&[...document.querySelectorAll('.player')].every(p=>{const q=p.getBoundingClientRect(),r=p.querySelector('.robot').getBoundingClientRect(),s=p.querySelector('strong').getBoundingClientRect(),t=p.querySelector('.who').getBoundingClientRect();return r.top>=q.top&&r.bottom<=q.bottom&&r.right<=s.left&&t.right<=r.left&&s.right<=q.right})`)) errors.push('Los robots o los botones no entran en ' + w)
 }
 await tv.ev(`document.querySelector('#robot0').click()`); await tv.until(`document.querySelector('#robot0[aria-pressed=false]')&&!document.querySelector('#robot1').disabled`, 'robot apagado')

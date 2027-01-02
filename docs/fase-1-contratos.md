@@ -118,8 +118,17 @@ Del servidor al cliente:
 
 | Rol | Acciones |
 |---|---|
-| Jugador | `PLACE_SHELTER`, `PLACE_WALKWAY`, `ROLL`, `DISCARD`, `MOVE_MIST`, `STEAL`, `BANK_TRADE`, `OFFER_CREATE`, `OFFER_ACCEPT`, `OFFER_REJECT`, `OFFER_CANCEL`, `START_BUILD`, `BUILD_WALKWAY`, `BUILD_SHELTER`, `BUILD_LIGHTHOUSE`, `BUY_CARD`, `PLAY_CARD`, `END_TURN` |
+| Jugador | `PLACE_SHELTER`, `PLACE_WALKWAY`, `ROLL`, `DISCARD`, `MOVE_MIST`, `STEAL`, `BANK_TRADE`, `OFFER_CREATE`, `OFFER_ACCEPT`, `OFFER_REJECT`, `OFFER_CANCEL`, `START_BUILD`, `BUILD_WALKWAY`, `BUILD_SHELTER`, `BUILD_LIGHTHOUSE`, `BUY_CARD`, `PLAY_CARD`, `END_TURN`, `CHAT` |
 | TV | `ADD_BOT`, `START_GAME`, `PAUSE`, `RESUME`, `SEAT_TO_BOT`, `REMATCH` |
+
+### Chat
+```json
+{"type":"CHAT","text":"¿Alguien tiene sal?"}
+```
+- Lo manda un jugador desde su celular, en cualquier fase, también en la sala de espera, en pausa o con la partida terminada. Lo ve toda la sala y no es una jugada: no cambia plazos ni turnos. Los bots no escriben ni leen.
+- Hasta 120 letras, sin saltos de línea; vacío o más largo devuelve `BAD_TEXT`. Más de 5 mensajes en 10 s del mismo asiento devuelve `CHAT_TOO_FAST`.
+- El servidor conserva los últimos 30 en memoria: no van al autoguardado y se pierden al reiniciarlo. Siguen si se juega otra partida en la sala.
+- El celular avisa los nuevos y cuenta los no leídos; la TV muestra los dos últimos durante 10 s; en la partida, en el lugar de las últimas jugadas.
 
 ### Ofertas
 ```json
@@ -130,7 +139,7 @@ Del servidor al cliente:
 - Se revalidan ambas manos al aceptar. Si falta algo, el motivo se informa solo al dueño de esa mano.
 
 ## 7. Vistas
-**`PublicTvState`**: `rev`, `phase`, `paused`, `turn`, `activePlayerId`, `dice`, `board`, `bank`, `deckCount`, `offers`, `log`, `remainingMs` (plazo restante al emitir), `winnerId` y `players[]` con `name`, `color`, `connected`, `isBot`, `resourceCount`, `cardCount`, `lookoutsPlayed`, `publicPoints`, `hasGreatCrossing`, `hasCoastGuard`, `crossingLength` (pasarelas seguidas, V1).
+**`PublicTvState`**: `rev`, `phase`, `paused`, `turn`, `activePlayerId`, `dice`, `board`, `bank`, `deckCount`, `offers`, `log`, `remainingMs` (plazo restante al emitir), `winnerId`, `chat[]` (`n`, `from`, `text`) y `players[]` con `name`, `color`, `connected`, `isBot`, `resourceCount`, `cardCount`, `lookoutsPlayed`, `publicPoints`, `hasGreatCrossing`, `hasCoastGuard`, `crossingLength` (pasarelas seguidas, V1).
 
 **`PrivatePlayerState`**: `public` (lo anterior) más `playerId`, `hand`, `cards[]` (`id`, `kind`, `boughtOnTurn`, `isRevealed`, `playable`), `totalPoints`, `mustDiscard` y `legal` (vértices, aristas, hexágonos y acciones disponibles).
 

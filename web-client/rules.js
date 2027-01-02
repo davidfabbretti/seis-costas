@@ -18,7 +18,8 @@ const SECTIONS = [
   ['Para empezar', () => [list(
     'En la TV, elegí “Crear sala”. Cada persona escanea el código con su celular y escribe su nombre.',
     'Los lugares libres se completan con bots desde la TV. Tiene que jugar al menos una persona con su celular.',
-    'La TV muestra el tablero para todos. Tu celular es tu mando y tu mano secreta.')]],
+    'La TV muestra el tablero para todos. Tu celular es tu mando y tu mano secreta.',
+    'Con “Chat” le escribís a toda la sala. Los mensajes también se ven unos segundos en la TV.')]],
   ['Los recursos', () => [h('div', { class: 'rres' }, KINDS.map(k => h('span', { class: 'chip', vars: { '--c': RES[k].c } }, resIcon(k), RES[k].name))),
     p('Cada islote da un recurso y tiene un número. Cuando los dados suman ese número, cobran ', b('todos'), ' los que tengan algo en sus esquinas: ', b('1 recurso por refugio y 2 por faro.'), ' El Bajío no da nada.'),
     p('El 6 y el 8 son los números que más salen; el 2 y el 12, los que menos. Si en el banco no alcanza un recurso para todos, nadie lo cobra; si le tocaba a una sola familia, recibe lo que quede.')]],

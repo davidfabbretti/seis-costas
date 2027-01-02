@@ -69,6 +69,33 @@ class GameRoomTest {
         assertEquals("PAUSED", r.code(phone, Roll))
     }
 
+    @Test fun `el chat llega a toda la sala en cualquier fase, con límites y sin guardarse`() = runBlocking<Unit> {
+        val r = room(); val tv = Client(null).also { r.attach(it) }
+        val a = Client(r.join("Ana")!!.seat).also { r.attach(it) }; val b = Client(r.join("Beto")!!.seat).also { r.attach(it) }
+        assertEquals("PLAYERS_ONLY", r.code(tv, Chat("hola")))
+        val saved = store.last
+        b.drain(); assertNull(r.code(a, Chat("  ho\nla\u202E 👋 ")))
+        val line = listOf(ChatLine(1, 0, "hola 👋"))
+        assertEquals(line, tv.tvView().chat)
+        assertEquals(line, ((b.drain().last { it is StateMessage } as StateMessage).view as PrivatePlayerState).publicState.chat)
+        assertSame(saved, store.last)
+        for (bad in listOf("", "  \n ", "\u200B", "x".repeat(121))) assertEquals("BAD_TEXT", r.code(a, Chat(bad)))
+        repeat(4) { assertNull(r.code(a, Chat("x".repeat(120)))) }
+        assertEquals("CHAT_TOO_FAST", r.code(a, Chat("otro")))
+        assertNull(r.code(b, Chat("yo sí"))) // el límite es de cada uno
+        now += 10_000; assertNull(r.code(a, Chat("de nuevo")))
+        // Repetir el envío no lo duplica, y se guardan los últimos 30.
+        val first = r.cmd(b, Chat("una vez"), "igual"); assertEquals(first, r.cmd(b, Chat("una vez"), "igual"))
+        assertEquals(1, tv.tvView().chat.count { it.text == "una vez" })
+        repeat(30) { now += 10_000; assertNull(r.code(a, Chat("n$it"))) }
+        assertEquals((0..29).map { "n$it" }, tv.tvView().chat.map { it.text })
+        r.cmd(tv, AddBot(2)); r.cmd(tv, AddBot(3)); assertNull(r.code(tv, StartGame)); r.cmd(tv, Pause)
+        now += 10_000; assertNull(r.code(a, Chat("en pausa")))
+        assertFalse("en pausa" in ProtocolJson.encodeToString(store.last!!))
+        r.finish(); now += 10_000; assertNull(r.code(a, Chat("buena partida")))
+        r.close(); tv.drain(); r.handle(a, Command(gameId = "g", cmdId = "z", action = Chat("nadie"))); assertTrue(tv.drain().isEmpty())
+    }
+
     @Test fun `repetir un cmdId no aplica dos veces`() = runBlocking<Unit> {
         val t = table(4); val p = t.phones[store.last!!.state.active]
         val a = PlaceShelter(0)

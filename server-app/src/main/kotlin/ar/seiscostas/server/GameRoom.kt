@@ -71,6 +71,10 @@ class GameRoom(
     private var nextBotAt = 0L
     private val answered = HashMap<Pair<PlayerId?, String>, ServerMessage>()
     private val answeredOrder = ArrayDeque<Pair<PlayerId?, String>>()
+    /** Solo en memoria: no va al guardado. */
+    private val chat = ArrayDeque<ChatLine>()
+    private var chatCount = 0
+    private val spokeAt = HashMap<PlayerId, ArrayDeque<Long>>()
 
     /** De a uno por vez y sin cortarse por la mitad si se cae la conexión que lo pidió. */
     private suspend fun <T> change(block: suspend () -> T): T = withContext(NonCancellable) { lock.withLock { block() } }
@@ -168,6 +172,7 @@ class GameRoom(
                     seats[c.seat].takeover -> EngineResult.Rejected("SEAT_TAKEN_BY_BOT")
                     else -> play(c.seat, a, byBot = false)
                 }
+                is Chat -> if (c.seat == null) EngineResult.Rejected("PLAYERS_ONLY") else say(c.seat, a.text)
                 is TableAction -> if (c.seat != null) EngineResult.Rejected("TV_ONLY") else table(a)
             }
         } catch (e: java.io.IOException) {
@@ -182,6 +187,19 @@ class GameRoom(
         if (answeredOrder.size > 500) answered -= answeredOrder.removeFirst()
         c.send(answer)
         if (refusal == null) broadcast(bump = false)
+    }
+
+    private fun say(p: PlayerId, raw: String): EngineResult.Rejected? {
+        // Sin saltos de línea ni marcas que den vuelta el texto de los demás.
+        val text = raw.filter { !it.isISOControl() && it !in '\u202A'..'\u202E' && it !in '\u2066'..'\u2069' }.trim()
+        if (text.length > CHAT_LENGTH || text.none { !it.isWhitespace() && it.category != CharCategory.FORMAT }) return EngineResult.Rejected("BAD_TEXT")
+        val now = clock(); val times = spokeAt.getOrPut(p) { ArrayDeque() }
+        while (times.isNotEmpty() && now - times.first() >= CHAT_WINDOW_MS) times.removeFirst()
+        if (times.size >= CHAT_BURST) return EngineResult.Rejected("CHAT_TOO_FAST")
+        times += now
+        chat += ChatLine(++chatCount, p, text)
+        if (chat.size > CHAT_KEPT) chat.removeFirst()
+        return null
     }
 
     private suspend fun play(p: PlayerId, a: PlayerAction, byBot: Boolean): EngineResult.Rejected? =
@@ -348,7 +366,7 @@ class GameRoom(
         )
         fun PublicTvState.withSession() = copy(
             rev = this@GameRoom.rev, phase = if (started) phase else Phase.LOBBY,
-            players = players.map { it.copy(name = seats[it.id].info.name) },
+            players = players.map { it.copy(name = seats[it.id].info.name) }, chat = this@GameRoom.chat.toList(),
         )
         val tv = StateMessage(gameId = gameId, rev = rev, view = state.toPublicTvState(info).withSession())
         tvs.toList().forEach { it.send(tv) }
@@ -361,6 +379,7 @@ class GameRoom(
     }
 
     private companion object {
+        const val CHAT_LENGTH = 120; const val CHAT_KEPT = 30; const val CHAT_BURST = 5; const val CHAT_WINDOW_MS = 10_000L
         val BOT_NAMES = listOf("Brisa", "Marea", "Ancla", "Boya")
         val PHONE_REQUIRED = EngineResult.Rejected("PHONE_REQUIRED", "X14")
     }

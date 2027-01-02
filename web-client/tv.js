@@ -93,18 +93,32 @@ async function home() {
 }
 async function end(id, then) { try { await api(`/api/games/${id}/end`, {}, token); then() } catch (x) { toast(x.message) } }
 function start() {
-  quit()
+  quit(); said = []; heard = null
   link = connect({
     gameId: game.gameId, role: 'TV', token, onState: v => {
       const prev = last; view = last = v; online = true
       if (v.phase !== 'GAME_OVER') { if (cheer) dropClip(); cheer = clearTimeout(cheer) }
       else if (prev && prev.phase !== 'GAME_OVER' && v.winnerId != null) cheer = setTimeout(party, 200)
-      render(); play(prev, v)
+      hear(v.chat ?? []); render(); play(prev, v)
     }, onStatus: ok => { online = ok; if (!ok) last = null; if (view) render() },
     onFatal: () => { storage.del(KEY); token = null; pair('Hay que emparejar de nuevo.') },
     onGone: () => { toast('Esa partida ya no está abierta.'); home() },
   })
 }
+/** Mensajes del chat recién llegados: quedan un rato a la vista. Los anteriores a la primera vista no se muestran. */
+const SAY_MS = 10000
+let said = [], heard = null
+function hear(chat) {
+  const n = chat.at(-1)?.n ?? 0
+  if (heard === null) heard = n
+  if (n < heard) heard = 0 // el servidor se reinició
+  const fresh = chat.filter(x => x.n > heard).map(x => ({ ...x, until: performance.now() + SAY_MS }))
+  heard = n
+  if (!fresh.length) return
+  said = [...fresh.reverse(), ...said].slice(0, 2)
+  setTimeout(() => { said = said.filter(x => x.until > performance.now()); if (view) render() }, SAY_MS + 50)
+}
+const says = () => said.length > 0 && h('ul', { class: 'says', 'aria-label': 'Chat' }, said.map(x => h('li', {}, badge(x.from), h('p', {}, h('b', {}, view.players[x.from].name), ' ', x.text))))
 /** El panel del final espera a que termine el festejo. */
 function party() {
   if (cheering()) { cheer = setTimeout(party, 200); return }
@@ -131,7 +145,7 @@ function render() {
     const last = p => view.players.every(q => q === p || q.isBot) // X14: ese lugar es para una persona
     mount(app, h('div', { class: 'lobby' }, h('div', {}, qr(), h('p', {}, 'Escaneá para entrar'), h('p', { class: 'url' }, game.joinUrl)),
       h('div', {}, h('h1', {}, `Sala ${game.joinCode}`), view.players.map(p => h('div', { class: 'row' }, badge(p.id), h('span', {}, p.name || 'Lugar libre'), p.name ? h('small', {}, p.isBot ? 'bot' : p.connected ? 'conectado' : 'desconectado') : last(p) ? h('small', {}, 'para un celular') : btn('Poner un bot', act({ type: 'ADD_BOT', seat: p.id }), '', 'bot' + p.id))),
-        h('button', { class: 'main', id: 'start', disabled: !ready, onclick: act({ type: 'START_GAME' }) }, full && !ready ? 'Falta conectar un celular' : 'Empezar'), btn('Volver', home, 'quiet', 'back'))))
+        h('button', { class: 'main', id: 'start', disabled: !ready, onclick: act({ type: 'START_GAME' }) }, full && !ready ? 'Falta conectar un celular' : 'Empezar'), btn('Volver', home, 'quiet', 'back')), says()))
   } else {
     board.update(view.board)
     const active = view.players[view.activePlayerId], over = view.phase === 'GAME_OVER'
@@ -141,7 +155,7 @@ function render() {
         view.players.map(p => h('div', { class: `player${p.id === view.activePlayerId ? ' active' : ''}`, 'data-p': p.id }, badge(p.id), h('div', {}, h('p', { class: 'who' }, h('b', {}, p.name), h('small', {}, [p.isBot && 'Bot', !p.isBot && !p.connected && 'Desconectado', p.hasGreatCrossing && 'Gran travesía', p.hasCoastGuard && 'Guardia costera'].filter(Boolean).join(' · '))), h('small', {}, [plural(p.resourceCount, 'recurso', 'recursos'), plural(p.cardCount, 'carta', 'cartas'), plural(p.lookoutsPlayed, 'vigía', 'vigías'), `travesía ${p.crossingLength}`].join(' · '))),
           robot(p, over), h('strong', {}, String(p.publicPoints), h('small', {}, 'PV')))),
         view.offers.map(o => h('p', { class: 'offer' }, `${view.players[o.from].name} ofrece ${resText(o.give)} por ${resText(o.want)}${o.to != null ? ' a ' + view.players[o.to].name : ''}`)),
-        h('section', { class: 'plays' }, h('h3', {}, 'Últimas jugadas'), h('ul', { class: 'log' }, view.log.slice(-12).reverse().map(e => h('li', {}, badge(e.actor), h('span', {}, logText(e, view.players)))))),
+        says() || h('section', { class: 'plays' }, h('h3', {}, 'Últimas jugadas'), h('ul', { class: 'log' }, view.log.slice(-12).reverse().map(e => h('li', {}, badge(e.actor), h('span', {}, logText(e, view.players)))))),
         h('section', { class: 'costs', 'aria-label': 'Costos' }, COSTS.map(c => h('div', { class: 'cost' }, pieceIcon(c.piece, view.activePlayerId), h('div', {}, h('b', {}, c.name), costIcons(c.cost))))),
         ending && !over && view.paused ? h('div', { class: 'btns' }, h('p', { class: 'sure', role: 'alert' }, '¿Terminar la partida? Queda sin ganador y no se puede reanudar.'),
           btn('No, volver', () => { ending = false; render() }, 'main', 'keep'), btn('Sí, terminar', () => end(game.gameId, () => { ending = false }), '', 'end')) :

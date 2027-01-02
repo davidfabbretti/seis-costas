@@ -52,12 +52,16 @@ data class PublicPlayer(
     val hasGreatCrossing: Boolean, val hasCoastGuard: Boolean, val crossingLength: Int = 0,
 )
 
+/** Un mensaje del chat. [n] crece de a uno dentro de la sala. */
+@Serializable
+data class ChatLine(val n: Int, val from: PlayerId, val text: String)
+
 @Serializable @SerialName("PUBLIC")
 data class PublicTvState(
     val rev: Long, val phase: Phase, val paused: Boolean, val turn: Int, val activePlayerId: PlayerId,
     val dice: List<Int>, val board: BoardView, val bank: Resources, val deckCount: Int,
     val offers: List<Offer>, val log: List<LogEntry>, val remainingMs: Long?, val winnerId: PlayerId?,
-    val players: List<PublicPlayer>,
+    val players: List<PublicPlayer>, val chat: List<ChatLine> = emptyList(),
 ) : GameView
 
 @Serializable

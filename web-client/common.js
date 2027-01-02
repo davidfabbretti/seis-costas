@@ -30,6 +30,7 @@ const ERRORS = {
   NO_SEAT: 'La partida ya empezó o está completa.', BAD_NAME: 'Escribí un nombre de hasta 16 letras.', NAME_SEATED: 'Ese nombre ya está en esta partida. Usá otro.',
   PROFILES_UNAVAILABLE: 'Ahora no se pueden usar perfiles. Podés jugar como invitado.', CANNOT_OPEN: 'No se pudo abrir la partida.',
   CANNOT_END: 'No se pudo terminar la partida.', NOT_FOUND: 'Esa partida ya no está disponible.',
+  BAD_TEXT: 'Escribí un mensaje de hasta 120 letras.', CHAT_TOO_FAST: 'Vas muy rápido. Esperá unos segundos para volver a escribir.',
 }
 export const errorText = c => ERRORS[c] ?? `No se pudo completar (${c}).`
 
