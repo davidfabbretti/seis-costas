@@ -307,6 +307,18 @@ for (const p of [0, 1, 2, 3]) {
   if (p < 3) await tv.ev('fxm.dropClip()')
 }
 await built(0); await tv.until(`document.querySelectorAll('#fx .clip').length===1&&/construyó un faro/.test(document.querySelector('#fx .clip.on')?.textContent)`, 'faro por encima de la pasarela'); await tv.ev('fxm.dropClip()')
+// Refugio: el clip de cada jugador; le gana a la pasarela, no al revés, y le cede el lugar al faro.
+const settled = (p, phase = 'BUILD') => tv.ev(`const v=b=>({phase:'${phase}',turn:5,activePlayerId:${p},dice:[],log:[],players:['Ana','Marea','Coral','Bruno'].map((name,id)=>({id,name,publicPoints:2})),board:{hexes:[],vertices:[{id:0,x:0,y:0,owner:b?${p}:null,building:b}],edges:[],mistHexId:0}});fxm.play(v(null),v('SHELTER'))`)
+const only = text => `document.querySelectorAll('#fx .clip').length===1&&/${text}/.test(document.querySelector('#fx .clip.on')?.textContent)`
+for (const p of [0, 1, 2, 3]) {
+  await settled(p); await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>${p ? .1 : 2}&&/construyó un refugio/.test(document.querySelector('#fx .clip').textContent)`, 'clip del refugio del jugador ' + p)
+  if (!p) await tv.shot('tv-clip-refugio')
+  await tv.ev('fxm.dropClip()')
+}
+await settled(1, 'SETUP_SHELTER'); await tv.until(only('Marea fundó un refugio'), 'refugio al fundar'); await tv.ev('fxm.dropClip()')
+await bridged(0); await settled(0); await tv.until(only('construyó un refugio'), 'refugio por encima de la pasarela')
+await bridged(0); if (!await tv.ev('return ' + only('construyó un refugio'))) problems.push('La pasarela tapa el clip del refugio')
+await built(0); await tv.until(only('construyó un faro'), 'faro por encima del refugio'); await tv.ev('fxm.dropClip()')
 // Logros: el clip de cada jugador y después su cartel.
 for (const [kind, title] of [['GREAT_CROSSING', 'Gran travesía'], ['COAST_GUARD', 'Guardia costera']]) for (const p of [0, 1, 2, 3]) {
   await tv.ev(`const v=log=>({phase:'BUILD',turn:5,activePlayerId:${p},dice:[],log,players:['Ana','Marea','Coral','Bruno'].map((name,id)=>({id,name,publicPoints:2})),board:{hexes:[],vertices:[],edges:[],mistHexId:0}});fxm.play(v([]),v([{turn:5,kind:'${kind}',actor:${p}}]))`)

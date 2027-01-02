@@ -105,7 +105,9 @@ function nextBanner() {
 }
 /** Clips de la TV por suceso y jugador (docs/diseno/animaciones/prompts.md). Donde falta uno queda la animación de siempre. */
 const clips = name => ['ambar', 'magenta', 'turquesa', 'hueso'].map(c => `${name}-${c}.mp4`)
-const CLIPS = { WALKWAY: clips('pasarela'), LIGHTHOUSE: clips('faro'), GREAT_CROSSING: clips('travesia'), COAST_GUARD: clips('guardia'), WIN: clips('victoria') }
+const CLIPS = { WALKWAY: clips('pasarela'), SHELTER: clips('refugio'), LIGHTHOUSE: clips('faro'), GREAT_CROSSING: clips('travesia'), COAST_GUARD: clips('guardia'), WIN: clips('victoria') }
+/** Los más frecuentes ceden el lugar: la pasarela a cualquiera, y el refugio a los que siguen. */
+const rank = src => CLIPS.WALKWAY.includes(src) ? 0 : CLIPS.SHELTER.includes(src) ? 1 : 2
 const CLIP_WAIT = 2000 // si tarda más en arrancar, la jugada ya pasó y no se muestra
 let clip, after, partyEnd = 0
 /** Lo saca sin seguir con lo que venía después. */
@@ -113,11 +115,12 @@ export function dropClip() { clip?.remove(); clip = after = null }
 function endClip() { const f = after; dropClip(); f?.() }
 /** El festejo del ganador sigue en pantalla: su video o su cartel. */
 export const cheering = () => !!clip || performance.now() < partyEnd
-/** Tapa la pantalla lo que dura el video, sin frenar el juego. Una tecla o un toque lo saltea. [then] corre al terminar, también si no hay video. El de una pasarela, que es lo más frecuente, cede el lugar a cualquier otro. */
+/** Tapa la pantalla lo que dura el video, sin frenar el juego. Una tecla o un toque lo saltea. [then] corre al terminar, también si no hay video. Cede el lugar a uno de más [rank]. */
 function showClip(src, icon, text, then) {
-  if (src && !CLIPS.WALKWAY.includes(src) && clip?.classList.contains('minor')) dropClip()
+  if (src && clip && rank(src) > clip.rank) dropClip()
   if (!src || clip || calm.matches) return then?.()
-  const v = h('video', { src: '/assets/' + src, preload: 'auto', playsinline: true }), el = h('div', { class: CLIPS.WALKWAY.includes(src) ? 'clip minor' : 'clip' }, v, h('p', {}, icon, h('b', {}, text)))
+  const v = h('video', { src: '/assets/' + src, preload: 'auto', playsinline: true }), el = h('div', { class: 'clip' }, v, h('p', {}, icon, h('b', {}, text)))
+  el.rank = rank(src)
   const drop = () => { if (clip === el) endClip() }
   const leave = () => { if (clip === el) el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' }).onfinish = drop }
   v.addEventListener('playing', () => { el.classList.add('on'); setTimeout(drop, 14000) }, { once: true }) // el más largo dura 10 s; red de seguridad si se cuelga a mitad
@@ -209,6 +212,7 @@ export function play(prev, next) {
     if (v.building === a.board.vertices[i]?.building) return
     effect(`[data-k="v${v.id}"]`, DROP, 520)
     if (!phone && !won && v.building === 'LIGHTHOUSE') showClip(CLIPS.LIGHTHOUSE[v.owner], badge(v.owner), `${name(v.owner)} construyó un faro`)
+    if (!phone && !won && v.building === 'SHELTER') showClip(CLIPS.SHELTER[v.owner], badge(v.owner), `${name(v.owner)} ${a.phase.startsWith('SETUP') ? 'fundó' : 'construyó'} un refugio`)
   })
   b.board.edges.forEach((x, i) => {
     if (x.owner === a.board.edges[i]?.owner) return

@@ -78,6 +78,7 @@ En `{SCENE}` y `{ACTION}`, `{COLOR}` es el del jugador.
 - `{SCENE}`: `a small low dome-shaped shelter of weathered plaster painted {COLOR}, with three small glowing windows and the emblem above them, stands on a rocky islet.`
 - `{CHANGE}`: `remove the shelter completely, restoring natural rock and grass.`
 - `{ACTION}`: `Stone and plaster rise from the ground and close into a {COLOR} dome, a little dust blows away and the three windows light up.`
+- No se usaron la escena ni las guías: la foto final es `faro-<jugador>-inicio`, que ya muestra el refugio. Se generó solo la inicial, con el islote vacío, que sirve para los cuatro.
 
 ### `faro`
 - `{SCENE}`: `a weathered masonry lighthouse painted {COLOR}, with an iron railing and a lit glass lantern, the emblem on the tower and two soft volumetric light beams, stands on a rocky islet.`
@@ -151,4 +152,5 @@ Las fotos (`fotos/`) y los videos originales (`clips/`) no se suben al repositor
 - 2026-12-31: **`travesia` completa en los cuatro colores, con video y sonido.** Recortes de 3,6 s, sin acelerar, desde el segundo 0 (ámbar), 0,2 (magenta y turquesa) y 0,6 (hueso). Faltan los videos de `guardia` y `pasarela`, que siguen con el fundido de fotos.
 - Cuota medida: cada video gasta cerca del 24 % de la franja horaria, así que entran cuatro por franja (un evento completo). Se pueden pedir a la vez, en pestañas distintas.
 - 2027-01-01: **`guardia` completa en los cuatro colores, con video y sonido.** Recortes sin acelerar: 3,6 s desde el segundo 0,2 (ámbar y magenta), 4 s desde el 0,3 (turquesa, que termina más tarde) y 3,5 s desde el 0 (hueso, porque después se le apaga un farol). Solo `pasarela` sigue con el fundido de fotos.
-- 2027-01-01: **`pasarela` completa en los cuatro colores, con video y sonido.** Recortes sin acelerar desde el segundo 0: 3,8 s (ámbar, magenta y hueso) y 4 s (turquesa, por el destello de los faroles). En el ámbar original vuelven a volar tablones en el segundo 6, que queda afuera. Una sola foto nueva, que gastó el 1 % de la franja. Ya no queda ningún evento con fundido de fotos.
+- 2027-01-01: **`pasarela` completa en los cuatro colores, con video y sonido.** Recortes sin acelerar desde el segundo 0: 3,8 s (ámbar, magenta y hueso) y 4 s (turquesa, por el destello de los faroles). En el ámbar original vuelven a volar tablones en el segundo 6, que queda afuera. Una sola foto nueva, que gastó el 1 % de la franja.
+- 2027-01-01: `refugio` integrado en la TV, también al fundar, con un fundido mudo de 3 s entre sus fotos hasta tener los videos. Prioridad si se pisan: la pasarela cede ante cualquiera y el refugio, ante el faro, los logros y la victoria.
