@@ -20,6 +20,10 @@ function forget() {
   storage.set(SEATS, rest); storage.del(KEY); me = null
 }
 
+const GONE = 'Esa sala ya se cerró. Escaneá el QR de otra o escribí su código.'
+/** Olvida la sala del enlace, para que aparezca el campo del código, incluso al recargar o volver atrás. */
+function leaveRoom() { urlCode = ''; history.replaceState(null, '', '/') }
+
 /** [typed] conserva lo escrito al volver de la confirmación. */
 function joinScreen(error, typed = {}) {
   let busy = false
@@ -30,7 +34,7 @@ function joinScreen(error, typed = {}) {
   const enter = async (guest, confirmed = false) => {
     if (busy) return
     busy = true; msg.textContent = ''
-    const n = name.value.trim(), c = code.value.trim().toUpperCase()
+    const n = name.value.trim(), c = urlCode || code.value.trim().toUpperCase() // con enlace no se lee el campo: Safari lo vacía al volver atrás
     try {
       if (seatIn(c)) { sit(seatIn(c)); return start() }
       const r = await api('/api/join', { joinCode: c, name: n, guest, confirmed: confirmed || storage.get('perfil') === n })
@@ -39,6 +43,8 @@ function joinScreen(error, typed = {}) {
       start()
     } catch (x) {
       if (x.code === 'NAME_NEW' || x.code === 'NAME_KNOWN') confirmName(x, n, () => enter(false, true), msg, () => joinScreen('', { name: n, code: c }))
+      else if (x.code === 'BAD_CODE' && urlCode) { leaveRoom(); joinScreen(GONE, { name: n }) }
+      else if (x.code === 'NO_SEAT' && urlCode) { leaveRoom(); joinScreen(x.message, { name: n, code: c }) }
       else if (form.isConnected) msg.textContent = x.message
       else joinScreen(x.message, { name: n, code: c })
     } finally { busy = false }
@@ -70,7 +76,7 @@ function start() {
       if (code === 4409) mount(app, h('div', { class: 'center' }, h('p', {}, 'Abriste la partida en otra pestaña o dispositivo.'), h('button', { class: 'main', onclick: start }, 'Usar este')))
       else { forget(); joinScreen('Tu lugar en esa partida ya no existe.') }
     },
-    onGone: () => { storage.del(KEY); me = null; urlCode = ''; joinScreen('Esa sala ya se cerró. Escaneá el QR de otra o escribí su código.') },
+    onGone: () => { storage.del(KEY); me = null; leaveRoom(); joinScreen(GONE) },
   })
 }
 const act = a => { selected = null; sheet = null; draft = {}; link.act(a); render() }

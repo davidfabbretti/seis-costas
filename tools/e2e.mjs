@@ -143,7 +143,15 @@ await tv2.cdp('Page.close')
 // Si la TV cierra la sala, el celular lo dice y ofrece entrar a otra.
 await tv.click('Volver'); await tv.until(`document.querySelector('#end0')`, 'menú')
 for (let i = 8; i > 0; i--) { await tv.until(`document.querySelector('#end0')`, 'sala sobrante'); await tv.ev(`document.querySelector('#end0').click()`); await tv.click('Sí, terminar'); await tv.until(i > 1 ? `document.querySelector('#end0')` : `document.querySelector('#new')&&!document.querySelector('#end0')`, 'menú') }
-await roamer.until(`/ya se cerró/.test(document.querySelector('.error')?.textContent)&&document.querySelector('#code')`, 'aviso de sala cerrada en el celular'); await roamer.shot('celular-sala-cerrada'); await roamer.cdp('Page.close')
+await roamer.until(`/ya se cerró/.test(document.querySelector('.error')?.textContent)&&document.querySelector('#code')`, 'aviso de sala cerrada en el celular'); await roamer.shot('celular-sala-cerrada')
+// Quien abre el enlace de una sala que ya no existe o sin lugar tampoco queda trabado: aparece el campo para escribir otro código.
+await roamer.ev(`localStorage.clear()`)
+for (const [path, notice, kept] of [['/j/ZZZZZZ', 'ya se cerró', ''], [new URL(firstRoom).pathname, 'ya empezó o está completa', firstRoom.slice(-6)]]) {
+  await roamer.cdp('Page.navigate', { url: base + path }); await roamer.until(`location.pathname==='${path}'&&document.querySelector('#name')&&!document.querySelector('#code')`, 'enlace de una sala cerrada')
+  await roamer.ev(`document.querySelector('#name').value='Nómade';document.querySelector('form').requestSubmit()`)
+  await roamer.until(`document.querySelector('.error')?.textContent.includes('${notice}')&&document.querySelector('#code')?.value==='${kept}'&&document.querySelector('#name').value==='Nómade'&&location.pathname==='/'`, 'campo para otro código')
+}
+await roamer.cdp('Page.close')
 // Un invitado entra en un solo toque, sin confirmar nada, en el celular más chico.
 await tv.click('Crear sala'); await tv.until(`document.querySelector('.url')`, 'sala del invitado')
 const guest = await page(base + new URL(await tv.ev(`return document.querySelector('.url').textContent`)).pathname, 320, 568, true)
@@ -190,7 +198,7 @@ await guest.until(`document.querySelector('.error').textContent.startsWith('Ese 
 if (await guest.ev(`return document.documentElement.scrollWidth>320`)) errors.push('El ingreso se desborda en 320')
 await guest.ev(`[localStorage['seis-costas'],localStorage.asientos]=${JSON.stringify(seat)}`)
 await guest.cdp('Page.close')
-for (let i = 0; i < 3; i++) { const k = errors.findIndex(e => /409 \(Conflict\) · \S+\/api\/join ·/.test(e)); if (k < 0) errors.push('Faltó un rechazo esperado al entrar'); else errors.splice(k, 1) }
+for (const no of ['403 (Forbidden)', ...Array(4).fill('409 (Conflict)')]) { const k = errors.findIndex(e => e.includes(no) && /\/api\/join ·/.test(e)); if (k < 0) errors.push('Faltó un rechazo esperado al entrar'); else errors.splice(k, 1) }
 await tv.shot('tv-lobby'); if (await tv.ev(`return document.body.matches('.welcome,.intro')||!!document.querySelector('#scene video')`)) errors.push('La bienvenida sigue puesta en la sala')
 for (const i of [1, 2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar'); await tv.click('Empezar')

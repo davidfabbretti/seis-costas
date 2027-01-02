@@ -75,6 +75,7 @@ Después, poner a propósito un código equivocado en `/tv` y mirar *Logs* en Co
 | `node tools/mesa.mjs <url> <código>` | Cuatro celulares y dos TV a la vez, con cortes y comandos repetidos |
 | `node tools/smoke.mjs <url> <código> [contenedor]` | Partida completa; con contenedor, lo mata y reanuda |
 | `node tools/e2e.mjs <url> <código> <carpeta>` | Pantallas de TV y celular en Chrome. Con un servidor recién creado y `BOT_DELAY_MS=20`; con la pausa normal de los bots la partida no termina a tiempo |
+| `swift tools/safari.swift <url> <código>` | Entrar a una sala con el motor de Safari, pasando por «Cómo se juega» (solo en macOS) |
 | `tools/nube.sh` | Despliegue de la nube en esta PC: Nginx → Traefik → contenedor, con HTTPS y WSS |
 
 `mesa`, `smoke` y `e2e` crean salas de prueba, que quedan guardadas, y `smoke` puede reiniciar el contenedor: no correrlos contra el servidor donde se está jugando.
