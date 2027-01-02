@@ -18,7 +18,7 @@ La app no contiene reglas, textos del juego ni una copia de la página: al actua
 
 - Si `window.seisCostas` no existe (página sin cargar), Atrás también hace esa pregunta; en las pantallas propias de la app, la cierra.
 - La app descarta los tipos de mensaje que no conoce, y vuelve a `on: false` cada vez que carga una página.
-- Atrás cancela una pregunta abierta, vuelve de las instrucciones, y desde la sala, la pausa o el final lleva al menú. Con la partida en curso no sale: avisa que primero hay que pausar. En el navegador hace lo mismo la tecla Escape.
+- Atrás cancela una pregunta abierta, vuelve de las instrucciones, y desde la sala, las opciones en pausa o el final lleva al menú. Con la partida en curso no sale: abre y cierra las opciones, donde se puede pausar. En el navegador hace lo mismo la tecla Escape.
 
 ## Configuración necesaria
 - **WebView:** activar JavaScript y `setDomStorageEnabled(true)` (ahí queda el emparejamiento), y `setMediaPlaybackRequiresUserGesture(false)` (la bienvenida arranca sola).

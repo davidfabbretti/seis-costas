@@ -1,11 +1,12 @@
-import { credit, hasPhone, COLORS, COSTS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
-import { createBoard, badge, pieceIcon, costIcons, awards } from './board.js'
+import { credit, hasPhone, COLORS, h, s, mount, plural, api, storage, connect, logText, resText, toast } from './common.js'
+import { createBoard, badge, awards } from './board.js'
 import { play, replay, dropClip, cheering } from './fx.js'
 import { welcome, leave } from './intro.js'
 import { awake } from './awake.js'
 
 const app = document.getElementById('app'), KEY = 'seis-costas-tv'
 let token = storage.get(KEY), game, link, view, last, online = false, ending = false
+let panel = false // ventana de opciones abierta
 let cheer // festejo en curso: el panel del final espera a que termine
 let visit = 0, poll, undo // menú: visita actual, próxima consulta y cómo cancelar la pregunta abierta
 const POLL = 3000
@@ -34,7 +35,7 @@ function pair(error) {
 }
 /** Menú. Se actualiza solo: las salas que abren otras pantallas aparecen para unirse. */
 async function home() {
-  link?.close(); dropClip(); link = view = last = null; cheer = clearTimeout(cheer); ending = false; awake(false); welcome()
+  link?.close(); dropClip(); link = view = last = null; cheer = clearTimeout(cheer); ending = panel = false; awake(false); welcome()
   const mine = quit()
   let games, failed = false, all = false // all: se ve la lista completa de salas
   const go = body => async () => { try { game = await api('/api/games', body, token); start() } catch (x) { toast(x.message); if (x.status === 404) home() } }
@@ -93,32 +94,21 @@ async function home() {
 }
 async function end(id, then) { try { await api(`/api/games/${id}/end`, {}, token); then() } catch (x) { toast(x.message) } }
 function start() {
-  quit(); said = []; heard = null
+  quit()
   link = connect({
     gameId: game.gameId, role: 'TV', token, onState: v => {
       const prev = last; view = last = v; online = true
       if (v.phase !== 'GAME_OVER') { if (cheer) dropClip(); cheer = clearTimeout(cheer) }
       else if (prev && prev.phase !== 'GAME_OVER' && v.winnerId != null) cheer = setTimeout(party, 200)
-      hear(v.chat ?? []); render(); play(prev, v)
+      if (v.paused !== !!prev?.paused) panel = v.paused // en pausa se abre sola; al reanudar, se cierra
+      render(); play(prev, v)
     }, onStatus: ok => { online = ok; if (!ok) last = null; if (view) render() },
     onFatal: () => { storage.del(KEY); token = null; pair('Hay que emparejar de nuevo.') },
     onGone: () => { toast('Esa partida ya no está abierta.'); home() },
   })
 }
-/** Mensajes del chat recién llegados: quedan un rato a la vista. Los anteriores a la primera vista no se muestran. */
-const SAY_MS = 10000
-let said = [], heard = null
-function hear(chat) {
-  const n = chat.at(-1)?.n ?? 0
-  if (heard === null) heard = n
-  if (n < heard) heard = 0 // el servidor se reinició
-  const fresh = chat.filter(x => x.n > heard).map(x => ({ ...x, until: performance.now() + SAY_MS }))
-  heard = n
-  if (!fresh.length) return
-  said = [...fresh.reverse(), ...said].slice(0, 2)
-  setTimeout(() => { said = said.filter(x => x.until > performance.now()); if (view) render() }, SAY_MS + 50)
-}
-const says = () => said.length > 0 && h('ul', { class: 'says', 'aria-label': 'Chat' }, said.map(x => h('li', {}, badge(x.from), h('p', {}, h('b', {}, view.players[x.from].name), ' ', x.text))))
+/** Los últimos [n] mensajes del chat, el más nuevo arriba. Falso si todavía no hay. */
+const talk = n => view.chat?.length > 0 && h('ul', { class: 'says', 'aria-label': 'Chat' }, view.chat.slice(-n).reverse().map(x => h('li', {}, badge(x.from), h('p', {}, h('b', {}, view.players[x.from].name), ' ', x.text))))
 /** El panel del final espera a que termine el festejo. */
 function party() {
   if (cheering()) { cheer = setTimeout(party, 200); return }
@@ -145,24 +135,35 @@ function render() {
     const last = p => view.players.every(q => q === p || q.isBot) // X14: ese lugar es para una persona
     mount(app, h('div', { class: 'lobby' }, h('div', {}, qr(), h('p', {}, 'Escaneá para entrar'), h('p', { class: 'url' }, game.joinUrl)),
       h('div', {}, h('h1', {}, `Sala ${game.joinCode}`), view.players.map(p => h('div', { class: 'row' }, badge(p.id), h('span', {}, p.name || 'Lugar libre'), p.name ? h('small', {}, p.isBot ? 'bot' : p.connected ? 'conectado' : 'desconectado') : last(p) ? h('small', {}, 'para un celular') : btn('Poner un bot', act({ type: 'ADD_BOT', seat: p.id }), '', 'bot' + p.id))),
-        h('button', { class: 'main', id: 'start', disabled: !ready, onclick: act({ type: 'START_GAME' }) }, full && !ready ? 'Falta conectar un celular' : 'Empezar'), btn('Volver', home, 'quiet', 'back')), says()))
+        h('button', { class: 'main', id: 'start', disabled: !ready, onclick: act({ type: 'START_GAME' }) }, full && !ready ? 'Falta conectar un celular' : 'Empezar'), btn('Volver', home, 'quiet', 'back')), talk(2)))
   } else {
     board.update(view.board)
     const active = view.players[view.activePlayerId], over = view.phase === 'GAME_OVER'
     mount(app, h('div', { class: 'table' }, h('div', { class: 'map' }, board.svg, awards(view.players), over && !cheer && finale()),
       h('aside', {},
-        h('p', { class: 'status', role: 'status' }, !online ? 'Reconectando…' : over ? view.winnerId == null ? 'Partida terminada, sin ganador' : `¡Ganó ${view.players[view.winnerId].name}!` : view.paused ? 'Partida en pausa' : !hasPhone(view.players) ? 'Esperando un celular' : `${active.name} ${PHASE[view.phase]}`, view.dice.length > 0 && h('span', { class: 'dice' }, view.dice.map(d => h('i', {}, String(d))))),
+        h('div', { class: 'top' }, h('p', { class: 'status', role: 'status' }, !online ? 'Reconectando…' : over ? view.winnerId == null ? 'Partida terminada, sin ganador' : `¡Ganó ${view.players[view.winnerId].name}!` : view.paused ? 'Partida en pausa' : !hasPhone(view.players) ? 'Esperando un celular' : `${active.name} ${PHASE[view.phase]}`, view.dice.length > 0 && h('span', { class: 'dice' }, view.dice.map(d => h('i', {}, String(d))))),
+          !over && btn([icon('list'), h('span', { class: 'sr' }, 'Opciones')], () => show(true), 'burger', 'options')),
         view.players.map(p => h('div', { class: `player${p.id === view.activePlayerId ? ' active' : ''}`, 'data-p': p.id }, badge(p.id), h('div', {}, h('p', { class: 'who' }, h('b', {}, p.name), h('small', {}, [p.isBot && 'Bot', !p.isBot && !p.connected && 'Desconectado', p.hasGreatCrossing && 'Gran travesía', p.hasCoastGuard && 'Guardia costera'].filter(Boolean).join(' · '))), h('small', {}, [plural(p.resourceCount, 'recurso', 'recursos'), plural(p.cardCount, 'carta', 'cartas'), plural(p.lookoutsPlayed, 'vigía', 'vigías'), `travesía ${p.crossingLength}`].join(' · '))),
           robot(p, over), h('strong', {}, String(p.publicPoints), h('small', {}, 'PV')))),
         view.offers.map(o => h('p', { class: 'offer' }, `${view.players[o.from].name} ofrece ${resText(o.give)} por ${resText(o.want)}${o.to != null ? ' a ' + view.players[o.to].name : ''}`)),
-        says() || h('section', { class: 'plays' }, h('h3', {}, 'Últimas jugadas'), h('ul', { class: 'log' }, view.log.slice(-12).reverse().map(e => h('li', {}, badge(e.actor), h('span', {}, logText(e, view.players)))))),
-        h('section', { class: 'costs', 'aria-label': 'Costos' }, COSTS.map(c => h('div', { class: 'cost' }, pieceIcon(c.piece, view.activePlayerId), h('div', {}, h('b', {}, c.name), costIcons(c.cost))))),
-        ending && !over && view.paused ? h('div', { class: 'btns' }, h('p', { class: 'sure', role: 'alert' }, '¿Terminar la partida? Queda sin ganador y no se puede reanudar.'),
-          btn('No, volver', () => { ending = false; render() }, 'main', 'keep'), btn('Sí, terminar', () => end(game.gameId, () => { ending = false }), '', 'end')) :
-        h('div', { class: 'btns' }, !over && btn(view.paused ? 'Reanudar' : 'Pausar', act({ type: view.paused ? 'RESUME' : 'PAUSE' }), view.paused ? 'main' : '', 'pause'), !over && view.paused && btn('Terminar partida', () => { ending = true; render() }, '', 'finish'), !over && view.paused && btn('Menú', home, '', 'home')))))
+        h('section', { class: 'plays' }, h('h3', {}, 'Últimas jugadas'), h('ul', { class: 'log' }, view.log.slice(-12).reverse().map(e => h('li', {}, badge(e.actor), h('span', {}, logText(e, view.players)))))),
+        view.chat?.length > 0 && h('section', { class: 'talks' }, h('h3', {}, 'Chat'), talk(8))),
+      panel && !over && options()))
   }
-  (kept && document.getElementById(kept) || app.querySelector('button.main:not([disabled]), button:not([disabled])'))?.focus({ preventScroll: true })
+  const at = scope(), old = kept ? document.getElementById(kept) : null
+  ;(at.contains(old) ? old : at.querySelector('button.main:not([disabled]), button:not([disabled])'))?.focus({ preventScroll: true })
   replay()
+}
+/** Con la ventana de opciones abierta, el foco no sale de ella. */
+const scope = () => app.querySelector('.options') ?? app
+function show(on) { panel = on; ending = false; render(); if (!on) document.getElementById('options')?.focus({ preventScroll: true }) }
+function options() {
+  const close = label => btn(label, () => show(false), '', 'close')
+  return h('div', { class: 'veil', onclick: e => { if (e.target === e.currentTarget) show(false) } }, h('section', { class: 'options', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opciones' },
+    ending && view.paused ? [h('h2', {}, '¿Terminar la partida?'), h('p', { class: 'sure', role: 'alert' }, 'Queda sin ganador y no se puede reanudar.'),
+      btn('No, volver', () => { ending = false; render() }, 'main', 'keep'), btn('Sí, terminar', () => end(game.gameId, () => { ending = false }), '', 'end')]
+    : view.paused ? [h('h2', {}, 'Partida en pausa'), btn('Reanudar', act({ type: 'RESUME' }), 'main', 'pause'), close('Ver la mesa'), btn('Terminar partida', () => { ending = true; render() }, '', 'finish'), btn('Salir al menú', home, '', 'home')]
+    : [h('h2', {}, 'Opciones'), btn('Pausar', act({ type: 'PAUSE' }), 'main', 'pause'), close('Seguir jugando'), h('p', {}, 'Para terminar la partida o salir, primero pausala.')]))
 }
 /** Quién juega ese lugar. Encendido: un bot. Solo se puede tocar si hay una persona a quien reemplazar o devolverle el asiento. */
 function robot(p, over) {
@@ -176,8 +177,8 @@ function back() {
   if (undo) undo()
   else if (!view) return false
   else if (ending) { ending = false; render() }
-  else if (view.phase === 'LOBBY' || view.phase === 'GAME_OVER' || view.paused) home()
-  else toast('Para salir, pausá la partida y elegí Menú.')
+  else if (view.phase === 'LOBBY' || view.phase === 'GAME_OVER' || view.paused && panel) home()
+  else show(!panel)
   return true
 }
 window.seisCostas = { back }
@@ -189,7 +190,7 @@ addEventListener('keydown', e => {
   const c = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r] }, a = c(from ?? app)
   // Primero lo que está justo enfrente, aunque no esté centrado; entre varios a igual distancia, el primero.
   const facing = (p, q) => d[0] ? p.top < q.bottom && q.top < p.bottom : p.left < q.right && q.left < p.right
-  const best = [...app.querySelectorAll('button:not([disabled]), input')].filter(x => x !== from).map(x => { const b = c(x), dx = b[0] - a[0], dy = b[1] - a[1], f = Math.round(dx * d[0] + dy * d[1]); return [f, facing(a[2], b[2]) ? f : 1e5 + f + 2 * Math.abs(dx * d[1] + dy * d[0]), x] }).filter(x => x[0] > 4).sort((x, y) => x[1] - y[1])[0]
+  const best = [...scope().querySelectorAll('button:not([disabled]), input')].filter(x => x !== from).map(x => { const b = c(x), dx = b[0] - a[0], dy = b[1] - a[1], f = Math.round(dx * d[0] + dy * d[1]); return [f, facing(a[2], b[2]) ? f : 1e5 + f + 2 * Math.abs(dx * d[1] + dy * d[0]), x] }).filter(x => x[0] > 4).sort((x, y) => x[1] - y[1])[0]
   if (best) { best[2].focus(); e.preventDefault() }
 })
 token ? home() : pair()

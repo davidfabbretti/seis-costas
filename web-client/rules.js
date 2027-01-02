@@ -19,7 +19,7 @@ const SECTIONS = [
     'En la TV, elegí “Crear sala”. Cada persona escanea el código con su celular y escribe su nombre.',
     'Los lugares libres se completan con bots desde la TV. Tiene que jugar al menos una persona con su celular.',
     'La TV muestra el tablero para todos. Tu celular es tu mando y tu mano secreta.',
-    'Con “Chat” le escribís a toda la sala. Los mensajes también se ven unos segundos en la TV.')]],
+    'Con “Chat” le escribís a toda la sala. Los últimos mensajes también se ven en la TV.')]],
   ['Los recursos', () => [h('div', { class: 'rres' }, KINDS.map(k => h('span', { class: 'chip', vars: { '--c': RES[k].c } }, resIcon(k), RES[k].name))),
     p('Cada islote da un recurso y tiene un número. Cuando los dados suman ese número, cobran ', b('todos'), ' los que tengan algo en sus esquinas: ', b('1 recurso por refugio y 2 por faro.'), ' El Bajío no da nada.'),
     p('El 6 y el 8 son los números que más salen; el 2 y el 12, los que menos. Si en el banco no alcanza un recurso para todos, nadie lo cobra; si le tocaba a una sola familia, recibe lo que quede.')]],
@@ -41,7 +41,7 @@ const SECTIONS = [
     item(awardIcon('COAST_GUARD'), 'Guardia costera · 2 puntos', 'Para quien primero juegue 3 Vigías. Te la quita quien juegue más que vos.')]],
   ['Los puntos', () => [list('Refugio: 1 punto.', 'Faro: 2 puntos.', 'Leyenda: 1 punto.', 'Gran travesía y Guardia costera: 2 puntos cada una.')]],
   ['Pausas y cortes', () => [list(
-    'Desde la TV se puede pausar. La partida se guarda sola y se retoma con “Reanudar”.',
+    'En la TV, el botón de las tres rayas, arriba a la derecha, abre las opciones: ahí se pausa. La partida se guarda sola y se retoma con “Reanudar”.',
     'Si se corta tu conexión, al minuto un bot juega por vos. Cuando volvés, recuperás tu lugar.',
     'Si no queda ningún celular conectado, los bots esperan y la partida sigue cuando alguien vuelve.',
     'Para dejarla sin terminar: pausá en la TV y elegí “Terminar partida”. Queda sin ganador y no se puede reanudar.',

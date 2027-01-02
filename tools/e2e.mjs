@@ -63,7 +63,7 @@ for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
 /** Mientras se ve un clip, el primer toque lo saltea en vez de apretar el botón. */
 const noClip = () => tv.until(`!document.querySelector('#fx .clip')`, 'fin del clip')
 /** Una jugada de último momento puede traer su clip con la partida ya en pausa: se espera también ese. */
-const pause = async what => { await noClip(); await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, what); await noClip() }
+const pause = async what => { await noClip(); await tv.ev(`document.querySelector('#options').click()`); await tv.until(`document.activeElement.id==='pause'`, 'opciones'); await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, what); await noClip() }
 await tv.click('Ranking'); await tv.until(`document.querySelector('#rank')&&document.activeElement.id==='keep'`, 'ranking')
 for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-ranking-' + w)
@@ -179,7 +179,7 @@ for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
 await guest.ev(`document.querySelector('.chat .close').click()`); if (!await guest.ev(`return document.querySelector('.chat').hidden`)) errors.push('El chat no se cierra')
 for (const i of [2, 3]) { await tv.until(`document.querySelector('#bot${i}')`, 'bot'); await tv.ev(`document.querySelector('#bot${i}').click()`) }
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar con dos'); await tv.click('Empezar'); await tv.until(`document.querySelector('#robot0')`, 'robot')
-await pause('pausa con robots')
+await pause('pausa con robots'); await tv.click('Ver la mesa')
 if (!await tv.ev(`return document.querySelectorAll('button.robot').length===2&&document.querySelectorAll('span.robot.on').length===2&&!document.querySelector('#seats')`)) errors.push('Los robots no coinciden con los asientos')
 await tv.ev(`const b=document.querySelector('#robot0');b.focus();b.click()`); await tv.until(`document.querySelector('#robot0.on[aria-pressed=true]')&&document.activeElement.id==='robot0'&&document.querySelector('#robot1').disabled`, 'robot encendido')
 if (!await tv.ev(`return [...document.querySelectorAll('.robot')].every(x=>getComputedStyle(x.querySelector('path')).stroke!==getComputedStyle(x.classList.contains('on')?x:x.closest('.player')).backgroundColor)`)) errors.push('El dibujo del robot no se distingue del fondo')
@@ -187,12 +187,12 @@ await guest.until(`/Un bot está jugando por vos|pausa/.test(document.querySelec
 say2('En la partida también se escribe, hasta ciento veinte letras, y se tiene que leer entero en la TV sin tapar nada.'); await tv.until(`[...document.querySelectorAll('.table aside .says li')].some(x=>/sin tapar nada/.test(x.textContent))`, 'chat durante la partida')
 for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-robots-' + w)
-  if (!await tv.ev(`const a=document.querySelector('.table .says'),r=a?.getBoundingClientRect(),f=a?.firstChild.getBoundingClientRect();return !a||/sin tapar nada/.test(a.firstChild.textContent)&&f.top>=r.top-1&&f.bottom<=r.bottom+1&&r.bottom<=document.querySelector('.costs').getBoundingClientRect().top`)) errors.push('El chat no entra en ' + w)
-  if (!await tv.ev(`const b=[...document.querySelectorAll('.btns button')].map(x=>x.getBoundingClientRect());return b.every(r=>r.top===b[0].top&&r.bottom<=innerHeight&&r.right<=innerWidth)&&new Set([...document.querySelectorAll('.player')].map(x=>Math.round(x.getBoundingClientRect().height))).size===1&&[...document.querySelectorAll('.player')].every(p=>{const q=p.getBoundingClientRect(),r=p.querySelector('.robot').getBoundingClientRect(),s=p.querySelector('strong').getBoundingClientRect(),t=p.querySelector('.who').getBoundingClientRect();return r.top>=q.top&&r.bottom<=q.bottom&&r.right<=s.left&&t.right<=r.left&&s.right<=q.right})`)) errors.push('Los robots o los botones no entran en ' + w)
+  if (!await tv.ev(`const a=document.querySelector('.talks .says'),r=a.getBoundingClientRect(),f=a.firstChild.getBoundingClientRect(),l=document.querySelector('.plays .log').getBoundingClientRect(),g=document.querySelector('.plays .log li')?.getBoundingClientRect();return /sin tapar nada/.test(a.firstChild.textContent)&&f.top>=r.top-1&&f.bottom<=r.bottom+1&&(!g||g.bottom<=l.bottom+1)&&r.bottom<=innerHeight&&[...a.children].every(x=>{const q=x.getBoundingClientRect();return q.left>=r.right-1||q.bottom<=r.bottom+1})`)) errors.push('El chat no entra en ' + w)
+  if (!await tv.ev(`const b=document.querySelector('#options').getBoundingClientRect(),st=document.querySelector('.status').getBoundingClientRect();return b.top>=0&&b.right<=innerWidth&&st.right<=b.left&&b.bottom<=document.querySelector('.player').getBoundingClientRect().top&&new Set([...document.querySelectorAll('.player')].map(x=>Math.round(x.getBoundingClientRect().height))).size===1&&[...document.querySelectorAll('.player')].every(p=>{const q=p.getBoundingClientRect(),r=p.querySelector('.robot').getBoundingClientRect(),s=p.querySelector('strong').getBoundingClientRect(),t=p.querySelector('.who').getBoundingClientRect();return r.top>=q.top&&r.bottom<=q.bottom&&r.right<=s.left&&t.right<=r.left&&s.right<=q.right})`)) errors.push('Los robots o los botones no entran en ' + w)
 }
 await tv.ev(`document.querySelector('#robot0').click()`); await tv.until(`document.querySelector('#robot0[aria-pressed=false]')&&!document.querySelector('#robot1').disabled`, 'robot apagado')
 ws2.close(); await tv.until(`document.querySelector('#robot0').disabled`, 'el último celular no se puede reemplazar')
-await tv.click('Menú'); await tv.until(`document.querySelector('#end0')`, 'menú'); await tv.click('Terminar'); await tv.click('Sí, terminar'); await tv.until(`document.querySelector('#new')&&!document.querySelector('#end0')`, 'menú')
+await tv.ev(`document.querySelector('#options').click()`); await tv.click('Salir al menú'); await tv.until(`document.querySelector('#end0')`, 'menú'); await tv.click('Terminar'); await tv.click('Sí, terminar'); await tv.until(`document.querySelector('#new')&&!document.querySelector('#end0')`, 'menú')
 await tv.click('Crear sala')
 await tv.until(`document.querySelector('.url')`, 'lobby')
 const url = await tv.ev(`return document.querySelector('.url').textContent`)
@@ -260,14 +260,14 @@ while (Date.now() < stop) {
     reloaded = true; await tv.shot('tv-partida')
     for (const [w, hh] of [[1920, 1080], [1440, 780], [1280, 720], [960, 540]]) {
       await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(120)
-      const g = await tv.ev(`const u=document.querySelector('.plays .log').getBoundingClientRect(),v=[...document.querySelectorAll('.plays li')].map(x=>x.getBoundingClientRect()).filter(r=>r.left<u.right-1),b=document.querySelector('#pause').getBoundingClientRect();return {rows:v.length,cut:v.filter(r=>r.bottom>u.bottom+1).length,ok:b.bottom<=innerHeight,costos:[...document.querySelectorAll('.costs .cost')].every(c=>{const r=c.getBoundingClientRect();return r.right<=innerWidth*.98&&[...c.querySelectorAll('.unit')].every(x=>x.getBoundingClientRect().right<=r.right)})}`)
-      if (g.rows < (w < 1000 ? 1 : 2) || g.cut || !g.ok || !g.costos) errors.push(`Jugadas mal acomodadas en ${w}x${hh}: ${JSON.stringify(g)}`)
+      const g = await tv.ev(`const u=document.querySelector('.plays .log').getBoundingClientRect(),v=[...document.querySelectorAll('.plays li')].map(x=>x.getBoundingClientRect()).filter(r=>r.left<u.right-1),b=document.querySelector('.plays').getBoundingClientRect();return {rows:v.length,cut:v.filter(r=>r.bottom>u.bottom+1).length,ok:b.bottom<=innerHeight}`)
+      if (g.rows < 6 || g.cut || !g.ok) errors.push(`Jugadas mal acomodadas en ${w}x${hh}: ${JSON.stringify(g)}`)
       if (w === 1440) await tv.shot('tv-baja')
       if (w === 960) { // hay TV que informan este tamaño y además fuerzan un modo oscuro que invierte los colores claros
         const fx = show => tv.ev(`document.querySelector('#fx').style.visibility='${show ? '' : 'hidden'}'`)
-        await fx(false) // un video a pantalla completa taparía los costos y cambiaría entre una captura y la otra
+        await fx(false) // un video a pantalla completa taparía la medalla y cambiaría entre una captura y la otra
         await tv.shot('tv-960')
-        const clip = await tv.ev(`const r=document.querySelector('.costs .cost:nth-child(4) .units').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1}`)
+        const clip = await tv.ev(`const r=document.querySelector('[data-a="COAST_GUARD"] .medal').getBoundingClientRect();return {x:Math.round(r.x+r.width*.33),y:Math.round(r.y+r.height*.28),width:3,height:3,scale:1}`) // una zona lisa: los bordes varían un poco entre capturas
         const photo = async on => { await tv.cdp('Emulation.setAutoDarkModeOverride', on ? { enabled: true } : {}); await sleep(200); return (await tv.cdp('Page.captureScreenshot', { clip })).data }
         let same = false; for (let i = 0; i < 4 && !same; i++) same = await photo(true) === await photo(false) // una animación puede pasar por encima
         if (!same) errors.push('El modo oscuro automático cambia los colores')
@@ -275,7 +275,8 @@ while (Date.now() < stop) {
       }
     }
     await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 1, mobile: false }); await ph.click('Mesa'); await ph.shot('celular-mesa'); await ph.click('Ayuda'); await ph.shot('celular-ayuda'); await ph.click('Costos'); await ph.shot('celular-costos')
-    if (await ph.ev(`return document.querySelectorAll('.sheet .cost').length`) !== 4 || await tv.ev(`return document.querySelectorAll('.costs .cost').length`) !== 4) errors.push('Faltan costos en pantalla')
+    if (await ph.ev(`return document.querySelectorAll('.sheet .cost').length`) !== 4) errors.push('Faltan costos en el celular')
+    if (await tv.ev(`return !!document.querySelector('.cost')`)) errors.push('La TV muestra los costos')
     if (await tv.ev(`const v=document.querySelector('#awake'),r=v?.getBoundingClientRect();return !v||v.paused||!v.currentTime||r.width*r.height<innerWidth*innerHeight*.9`)) errors.push('Nada evita el protector de pantalla de la TV')
     if (await tv.ev(`return document.querySelectorAll('.map .award').length`) !== 2) errors.push('Faltan los logros en la TV')
     await noteFx(); await ph.cdp('Page.reload'); await ph.until(`document.querySelector('.hand')`, 'mano tras recargar'); await watchFx(ph)
@@ -378,7 +379,7 @@ for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-ganador-' + w)
   if (!await tv.ev(`const m=document.querySelector('.map').getBoundingClientRect(),f=document.querySelector('.final').getBoundingClientRect();return f.left>=m.left&&f.right<=m.right&&f.top>=0&&f.bottom<=innerHeight&&[...document.querySelectorAll('.final h2,.final p,.final button')].every(x=>{const r=x.getBoundingClientRect();return r.left>=f.left&&r.right<=f.right&&r.bottom<=f.bottom})&&[...document.querySelectorAll('.map .award')].every(a=>{const r=a.getBoundingClientRect();return r.right<=f.left||r.left>=f.right||r.bottom<=f.top})`)) problems.push('El panel del final no entra o tapa un logro en ' + w)
 }
-await tv.click('Otra partida'); await tv.until(`document.querySelector('#pause')&&!document.querySelector('.final')`, 'otra partida en la TV')
+await tv.click('Otra partida'); await tv.until(`document.querySelector('#options')&&!document.querySelector('.final')`, 'otra partida en la TV')
 await ph.until(`/refugio|Juega/.test(document.querySelector('.status').textContent)`, 'otra partida en el celular'); await tv.shot('tv-otra'); await ph.shot('celular-otra')
 if (await tv.ev(`return document.querySelector('.player .who b').textContent`) !== '<b>Ana</b>') problems.push('Otra partida no conserva los nombres')
 await pause('pausa de la otra'); await tv.click('Terminar partida'); await tv.until(`document.activeElement.id==='keep'`, 'confirmar'); await tv.click('Sí, terminar')
@@ -393,8 +394,10 @@ await tv.until(`!document.querySelector('[id^=bot]')&&/para un celular/.test(doc
 await ph.cdp('Page.navigate', { url: base + new URL(await tv.ev(`return document.querySelector('.url').textContent`)).pathname }); await ph.until(`document.querySelector('#name')`, 'entrar a la segunda')
 await ph.ev(`document.querySelector('#name').value='<b>Ana</b>';document.querySelector('form').requestSubmit()`); await ph.until(`document.querySelector('.hand')`, 'mano de la segunda, sin volver a confirmar el nombre')
 await tv.until(`document.querySelector('#start:not([disabled])')`, 'empezar la segunda'); await tv.click('Empezar')
-await tv.until(`document.querySelector('#pause')`, 'segunda partida')
-if (!await tv.ev(`return seisCostas.back()&&!!document.querySelector('#pause')`)) problems.push('Atrás saca de una partida en curso')
+await tv.until(`document.querySelector('#options')`, 'segunda partida'); await noClip()
+if (!await tv.ev(`return seisCostas.back()&&document.activeElement.id==='pause'`)) problems.push('Atrás no abre las opciones de una partida en curso')
+await sleep(100); await tv.shot('tv-opciones'); for (const key of ['ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowUp', 'ArrowLeft']) { await press(tv, key); if (!await tv.ev(`return document.querySelector('.options').contains(document.activeElement)`)) problems.push('El foco sale de las opciones con ' + key) }
+if (!await tv.ev(`return seisCostas.back()&&!document.querySelector('.options')&&document.activeElement.id==='options'`)) problems.push('Atrás no cierra las opciones')
 
 await ph.cdp('Page.navigate', { url: 'about:blank' })
 await tv.until(`document.querySelector('.status').textContent.startsWith('Esperando un celular')`, 'la espera sin celulares'); await tv.shot('tv-espera')
@@ -403,9 +406,9 @@ await pause('Terminar partida')
 if (!await tv.ev(`return document.querySelector('#awake').paused`)) problems.push('En pausa la TV no puede descansar')
 await tv.cdp('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-pausa')
 await tv.click('Terminar partida'); await tv.until(`document.activeElement.id==='keep'`, 'confirmar en la partida'); await sleep(150); await tv.shot('tv-terminar')
-if (!await tv.ev(`return [...document.querySelectorAll('.btns button,.sure')].every(x=>{const r=x.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth})`)) problems.push('La confirmación no entra en 1280x720')
+if (!await tv.ev(`return [...document.querySelectorAll('.options,.options button,.sure')].every(x=>{const r=x.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight&&r.right<=innerWidth})`)) problems.push('La confirmación no entra en 1280x720')
 await tv.click('Sí, terminar')
-await tv.until(`/sin ganador/.test(document.querySelector('.status').textContent)&&!document.querySelector('#pause')`, 'final sin ganador en la TV'); await ph.until(`/sin ganador/.test(document.querySelector('.status').textContent)`, 'final sin ganador en el celular')
+await tv.until(`/sin ganador/.test(document.querySelector('.status').textContent)&&!document.querySelector('#options,.options')`, 'final sin ganador en la TV'); await ph.until(`/sin ganador/.test(document.querySelector('.status').textContent)`, 'final sin ganador en el celular')
 await tv.shot('tv-terminada'); await ph.shot('celular-terminada')
 await tv.click('Menú'); await tv.until(`document.querySelector('#new')`, 'menú'); if (await tv.ev(`return !!document.querySelector('#end0')`)) problems.push('La partida terminada sigue en el menú')
 problems.push(...new Set(errors.filter(e => !problems.includes(e))))

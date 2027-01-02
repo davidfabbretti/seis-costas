@@ -128,7 +128,7 @@ Del servidor al cliente:
 - Lo manda un jugador desde su celular, en cualquier fase, también en la sala de espera, en pausa o con la partida terminada. Lo ve toda la sala y no es una jugada: no cambia plazos ni turnos. Los bots no escriben ni leen.
 - Hasta 120 letras, sin saltos de línea; vacío o más largo devuelve `BAD_TEXT`. Más de 5 mensajes en 10 s del mismo asiento devuelve `CHAT_TOO_FAST`.
 - El servidor conserva los últimos 30 en memoria: no van al autoguardado y se pierden al reiniciarlo. Siguen si se juega otra partida en la sala.
-- El celular avisa los nuevos y cuenta los no leídos; la TV muestra los dos últimos durante 10 s; en la partida, en el lugar de las últimas jugadas.
+- El celular avisa los nuevos y cuenta los no leídos; la TV deja a la vista los últimos: dos en la sala de espera y, en la partida, los que entren debajo de las últimas jugadas.
 
 ### Ofertas
 ```json
