@@ -105,17 +105,18 @@ function nextBanner() {
 }
 /** Clips de la TV por suceso y jugador (docs/diseno/animaciones/prompts.md). Donde falta uno queda la animación de siempre. */
 const clips = name => ['ambar', 'magenta', 'turquesa', 'hueso'].map(c => `${name}-${c}.mp4`)
-const CLIPS = { WALKWAY: clips('pasarela'), SHELTER: clips('refugio'), LIGHTHOUSE: clips('faro'), GREAT_CROSSING: clips('travesia'), COAST_GUARD: clips('guardia'), WIN: clips('victoria') }
-/** Los más frecuentes ceden el lugar: la pasarela a cualquiera, y el refugio a los que siguen. */
-const rank = src => CLIPS.WALKWAY.includes(src) ? 0 : CLIPS.SHELTER.includes(src) ? 1 : 2
+const CLIPS = { WALKWAY: clips('pasarela'), SHELTER: clips('refugio'), LIGHTHOUSE: clips('faro'), GREAT_CROSSING: clips('travesia'), COAST_GUARD: clips('guardia'), WIN: clips('victoria'), LOOKOUT: clips('vigia'), MIST: ['bruma.mp4'] }
+/** Los más frecuentes ceden el lugar a los que siguen en la lista; los que no están, a ninguno. */
+const YIELD = ['MIST', 'WALKWAY', 'SHELTER', 'LOOKOUT']
+const rank = src => { const i = YIELD.findIndex(k => CLIPS[k].includes(src)); return i < 0 ? YIELD.length : i }
 const CLIP_WAIT = 2000 // si tarda más en arrancar, la jugada ya pasó y no se muestra
 let clip, after, partyEnd = 0
 /** Lo saca sin seguir con lo que venía después. */
 export function dropClip() { clip?.remove(); clip = after = null }
-function endClip() { const f = after; dropClip(); f?.() }
+function endClip() { const f = after, seen = clip?.classList.contains('on'); dropClip(); f?.(seen) }
 /** El festejo del ganador sigue en pantalla: su video o su cartel. */
 export const cheering = () => !!clip || performance.now() < partyEnd
-/** Tapa la pantalla lo que dura el video, sin frenar el juego. Una tecla o un toque lo saltea. [then] corre al terminar, también si no hay video. Cede el lugar a uno de más [rank]. */
+/** Tapa la pantalla lo que dura el video, sin frenar el juego. Una tecla o un toque lo saltea. [then] corre al terminar, también si no hay video: recibe si se llegó a ver. Cede el lugar a uno de más [rank]. */
 function showClip(src, icon, text, then) {
   if (src && clip && rank(src) > clip.rank) dropClip()
   if (!src || clip || calm.matches) return then?.()
@@ -174,7 +175,7 @@ export function play(prev, next) {
     if (b.dice.length) rollDice(b.dice)
     effect('.dice', [{ opacity: 0 }, { opacity: 0 }], ROLL_MS); effect('.dice', POP, 400, ROLL_MS)
     if (rolled.amount !== 7) for (const x of b.board.hexes) if (x.number === rolled.amount && x.id !== b.board.mistHexId) effect(`[data-k="h${x.id}"]`, [{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }], 600, ROLL_MS)
-    if (rolled.amount === 7) banner(awardIcon('MIST'), '¡Siete!', 'Se mueve la Bruma', '#DCE8F2', { delay: ROLL_MS + 200 })
+    if (rolled.amount === 7) later(ROLL_MS + 200, () => showClip(phone ? null : CLIPS.MIST[0], awardIcon('MIST'), '¡Siete! Se mueve la Bruma', seen => seen || banner(awardIcon('MIST'), '¡Siete!', 'Se mueve la Bruma', '#DCE8F2')))
   }
   for (const e of events) {
     if (e.kind === 'GAIN' && (!phone || mine(e.actor))) {
@@ -190,7 +191,10 @@ export function play(prev, next) {
     }
     if (e.kind === 'TRADE' && !phone) for (const [x, y] of [[e.actor, e.target], [e.target, e.actor]]) { fly(h('b', {}, '⇄'), COLORS[x], spot(x), spot(y), 0); effect(`[data-p="${y}"] .badge`, POP, 400, FLY_MS) }
     if (e.kind === 'BUY_CARD' && !phone) { fly(pieceIcon('CARD', e.actor), 'transparent', null, spot(e.actor), 0); effect(`[data-p="${e.actor}"] .badge`, POP, 400, FLY_MS) }
-    if (e.kind.startsWith('PLAY_')) banner(pieceIcon('CARD', e.actor), CARDS[e.kind.slice(5)][0], mine(e.actor) ? 'Jugaste la carta' : `La jugó ${name(e.actor)}`, COLORS[e.actor])
+    if (e.kind.startsWith('PLAY_')) {
+      const card = e.kind.slice(5)
+      showClip(phone || won ? null : CLIPS[card]?.[e.actor], badge(e.actor), `${name(e.actor)} jugó ${CARDS[card][0]}`, seen => seen || banner(pieceIcon('CARD', e.actor), CARDS[card][0], mine(e.actor) ? 'Jugaste la carta' : `La jugó ${name(e.actor)}`, COLORS[e.actor]))
+    }
     if (e.kind === 'GREAT_CROSSING' || e.kind === 'COAST_GUARD') {
       const title = e.kind === 'COAST_GUARD' ? 'Guardia costera' : 'Gran travesía'
       showClip(phone || won ? null : CLIPS[e.kind][e.actor], badge(e.actor), `${name(e.actor)} ganó la ${title}`, () => {

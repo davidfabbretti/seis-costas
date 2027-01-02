@@ -123,7 +123,7 @@ En `{SCENE}` y `{ACTION}`, `{COLOR}` es el del jugador.
 ### `bruma` (sin jugador)
 Es al revés: primero se hace la foto **inicial** con `bruma-inicio.png` y el prompt A sin la frase del emblema; la final se saca con el prompt B.
 - `{SCENE}`: `a rocky islet covered in tall cattail reeds in clear moonlight; a small bank of sea fog approaches from the right edge.`
-- `{CHANGE}`: `cover the islet and the water with a thick bank of real sea fog, with one very large slow spiral swirl in the centre; the sky stays clear.`
+- `{CHANGE}`: `cover the islet and the water with a dense, opaque, thick white bank of sea fog that completely hides the islet, the rocks and the water, like a sea of clouds, with only the very tips of a few cattails showing and one very large, clearly visible spiral swirl in the centre; the sky stays clear.`
 - `{ACTION}`: `Dense sea fog rushes in from the right, swallows the islet and coils into one large spiral.`
 
 ## 7. Qué revisar
@@ -155,3 +155,7 @@ Las fotos (`fotos/`) y los videos originales (`clips/`) no se suben al repositor
 - 2027-01-01: **`pasarela` completa en los cuatro colores, con video y sonido.** Recortes sin acelerar desde el segundo 0: 3,8 s (ámbar, magenta y hueso) y 4 s (turquesa, por el destello de los faroles). En el ámbar original vuelven a volar tablones en el segundo 6, que queda afuera. Una sola foto nueva, que gastó el 1 % de la franja.
 - 2027-01-01: `refugio` integrado en la TV, también al fundar, con un fundido mudo de 3 s entre sus fotos hasta tener los videos. Prioridad si se pisan: la pasarela cede ante cualquiera y el refugio, ante el faro, los logros y la victoria.
 - 2027-01-02: **`refugio` completo en los cuatro colores, con video y sonido.** Recortes de 3,8 s sin acelerar, desde el segundo 0. Con esto están los seis eventos importantes; quedan, opcionales, `vigia`, `bruma`, `marea`, `naufragio` y `tributo`.
+- 2027-01-02: **`bruma` completa, con video y sonido** (3,8 s desde el segundo 0). Sale con cada 7, después de los dados. La primera foto final tenía poca niebla y no tapaba el islote: se reforzó el texto de la sección 6.
+- 2027-01-02: `vigia` con sus ocho fotos y los videos de ámbar, magenta y turquesa (3,8 s desde el segundo 0). **Falta el video de hueso**: por ahora es un fundido mudo de 3 s entre sus fotos; al tenerlo se reemplaza `web-client/vigia-hueso.mp4`, sin tocar código.
+- Con video no se repite el cartel de la carta ni el del 7. Prioridad si se pisan, de menor a mayor: Bruma, pasarela, refugio, Vigía y, por encima, faro, logros y victoria.
+- Once fotos y cuatro videos entraron en una sola franja de cuota.

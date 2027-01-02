@@ -61,7 +61,7 @@ for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
 }
 // Ranking: entra completo en cada tamaño y Atrás vuelve al menú, con el foco donde estaba.
 /** Mientras se ve un clip, el primer toque lo saltea en vez de apretar el botón. */
-const noClip = () => tv.until(`!document.querySelector('#fx .clip')`, 'fin del clip')
+const noClip = () => tv.until(`!document.querySelector('#fx .clip,#fx .roll')`, 'fin del clip') // después de los dados puede venir el de la Bruma
 /** Una jugada de último momento puede traer su clip con la partida ya en pausa: se espera también ese. */
 const pause = async what => { await noClip(); await tv.ev(`document.querySelector('#options').click()`); await tv.until(`document.activeElement.id==='pause'`, 'opciones'); await tv.click('Pausar'); await tv.until(`document.querySelector('#finish')`, what); await noClip() }
 await tv.click('Ranking'); await tv.until(`document.querySelector('#rank')&&document.activeElement.id==='keep'`, 'ranking')
@@ -355,6 +355,17 @@ for (const [kind, title] of [['GREAT_CROSSING', 'Gran travesía'], ['COAST_GUARD
   await tv.until(`!document.querySelector('#fx .clip')&&/${title}/.test(document.querySelector('#fx .banner')?.textContent)`, 'cartel después del clip de ' + title)
   await tv.until(`!document.querySelector('#fx .banner')`, 'fin del cartel')
 }
+// Vigía: el clip de cada jugador, sin cartel después; le cede el lugar a la Guardia costera que se gana con él.
+const logged = (p, ...log) => tv.ev(`const v=log=>({phase:'BUILD',turn:5,activePlayerId:${p},dice:[3,4],log,players:['Ana','Marea','Coral','Bruno'].map((name,id)=>({id,name,publicPoints:2})),board:{hexes:[],vertices:[],edges:[],mistHexId:0}});fxm.play(v([]),v(${JSON.stringify(log.map(e => ({ turn: 5, ...e })))}))`)
+for (const p of [0, 1, 2, 3]) {
+  await logged(p, { kind: 'PLAY_LOOKOUT', actor: p }); await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>${p ? .1 : 2}&&/jugó Vigía/.test(document.querySelector('#fx .clip').textContent)`, 'clip del Vigía del jugador ' + p)
+  if (!p) { await tv.shot('tv-clip-vigia'); await noClip(); if (await tv.ev(`return !!document.querySelector('#fx .banner')`)) problems.push('El Vigía repite el cartel después del video') } else await tv.ev('fxm.dropClip()')
+}
+await logged(2, { kind: 'PLAY_LOOKOUT', actor: 2 }, { kind: 'COAST_GUARD', actor: 2 }); await tv.until(only('ganó la Guardia costera'), 'Guardia costera por encima del Vigía'); await tv.ev('fxm.dropClip()')
+// Un 7: después de los dados, la Bruma; le cede el lugar a cualquier otro. Las demás cartas siguen con su cartel.
+await logged(0, { kind: 'ROLL', actor: 0, amount: 7 }); await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>2&&/Se mueve la Bruma/.test(document.querySelector('#fx .clip').textContent)`, 'clip de la Bruma'); await tv.shot('tv-clip-bruma')
+await bridged(0); await tv.until(only('construyó una pasarela'), 'pasarela por encima de la Bruma'); await tv.ev('fxm.dropClip()')
+await logged(0, { kind: 'PLAY_SALVAGE', actor: 0 }); await tv.until(`!document.querySelector('#fx .clip')&&/Naufragio/.test(document.querySelector('#fx .banner')?.textContent)`, 'cartel del Naufragio'); await tv.until(`!document.querySelector('#fx .banner')`, 'fin del cartel')
 // Ya se apretó una tecla de verdad: el navegador permite el sonido.
 await built(0); await tv.until(`document.querySelector('#fx .clip.on video')?.currentTime>.5`, 'clip con sonido')
 if (!await tv.ev(`const v=document.querySelector('#fx .clip video');return !v.muted&&v.volume===1&&v.webkitAudioDecodedByteCount>0`)) problems.push('El clip no suena')
