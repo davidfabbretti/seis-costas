@@ -95,6 +95,7 @@ fun Application.seisCostas(cfg: Config, clock: () -> Long = System::currentTimeM
         get("/j/{joinCode}") { call.asset("index.html") }
         get("/tv") { call.asset("tv.html") }
         get("/instrucciones") { call.asset("help.html") }
+        get("/app") { call.asset("app.html") }
         get("/assets/{file}") { call.asset(call.parameters["file"].orEmpty()) }
 
         post("/api/tv/pair") {
@@ -199,6 +200,7 @@ private val ASSETS = mapOf(
     "common.js" to ContentType.Text.JavaScript, "board.js" to ContentType.Text.JavaScript,
     "phone.js" to ContentType.Text.JavaScript, "tv.js" to ContentType.Text.JavaScript, "fx.js" to ContentType.Text.JavaScript,
     "help.html" to ContentType.Text.Html, "help.js" to ContentType.Text.JavaScript, "rules.js" to ContentType.Text.JavaScript,
+    "app.html" to ContentType.Text.Html, "app.js" to ContentType.Text.JavaScript, "guide.js" to ContentType.Text.JavaScript,
     "awake.js" to ContentType.Text.JavaScript, "chat.js" to ContentType.Text.JavaScript, "quieto.mp4" to ContentType.Video.MP4, "regreso.mp4" to ContentType.Video.MP4,
     "intro.js" to ContentType.Text.JavaScript, "bienvenida.mp4" to ContentType.Video.MP4, "faros.jpg" to ContentType.Image.JPEG,
     "bruma.png" to ContentType.Image.PNG, "faro-ambar.mp4" to ContentType.Video.MP4, "faro-magenta.mp4" to ContentType.Video.MP4,

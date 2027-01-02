@@ -20,7 +20,7 @@ const ICONS = {
 }
 const icon = k => s('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: ICONS[k] }))
 /** Solo en un navegador: la app de Android TV se anuncia con ese objeto (docs/android-tv.md). */
-const getApp = () => !window.SeisCostasApp && h('a', { class: 'get', id: 'get', href: '/assets/seis-costas-tv.apk', download: 'seis-costas-tv.apk' }, icon('down'), 'Descargar la app para Android TV')
+const getApp = () => !window.SeisCostasApp && h('a', { class: 'get', id: 'get', href: '/app', onclick: () => history.replaceState(null, '', '#menu') }, icon('down'), 'Descargar la app para Android TV')
 const focus = () => app.querySelector('button.main, input, button')?.focus()
 
 document.body.addEventListener('intro-end', focus)

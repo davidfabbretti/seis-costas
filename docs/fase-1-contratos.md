@@ -78,6 +78,7 @@ interface GameStore {
 | `GET /j/{joinCode}` | Página del celular (destino del QR) |
 | `GET /tv` | Página de la TV |
 | `GET /instrucciones` | Cómo se juega |
+| `GET /app` | Descarga de la app de Android TV y cómo instalarla |
 | `GET /assets/{file}` | Archivos de los clientes, de una lista cerrada |
 | `GET /health` | Control de Docker |
 | `GET /api/info` | `{"app":"seis-costas","protocol":1}`, sin credenciales: identifica al servidor |

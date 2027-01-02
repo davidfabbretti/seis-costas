@@ -61,8 +61,19 @@ for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
 }
 // La app se ofrece en un navegador, sin tapar nada, y no dentro de la app.
 const getFree = () => tv.ev(`const g=document.querySelector('#get')?.getBoundingClientRect();return !!g&&[...document.querySelectorAll('.join button,.join .credit')].every(x=>{const r=x.getBoundingClientRect();return r.right<=g.left||g.right<=r.left||r.bottom<=g.top||g.bottom<=r.top})`)
-const apk = await fetch(await tv.ev(`return document.querySelector('#get')?.href`) ?? base)
-if (!await getFree() || !/android\.package/.test(apk.headers.get('content-type')) || (await apk.arrayBuffer()).byteLength < 1e6) errors.push('No se puede bajar la app desde la TV')
+/** Al volver de otra página el video del fondo sigue: no queda congelado a mitad. */
+const moving = async from => { const at = () => tv.ev(`return document.querySelector('#scene video:not(.gone)')?.currentTime??null`), t0 = await at(); await sleep(500); const t1 = await at(); if (t0 !== null && t1 !== null && !(t1 > t0)) errors.push('El video quedó congelado al volver de ' + from) }
+if (!await getFree()) errors.push('La TV no ofrece la app, o el enlace tapa algo')
+await tv.ev(`document.querySelector('#get').click()`); await tv.until(`location.pathname==='/app'&&document.activeElement.id==='apk'`, 'página de la app')
+const apk = await fetch(await tv.ev(`return document.activeElement.href`))
+if (!/android\.package/.test(apk.headers.get('content-type')) || (await apk.arrayBuffer()).byteLength < 1e6) errors.push('No se puede bajar la app')
+for (const [w, hh] of [[390, 844], [960, 540], [1280, 720], [1920, 1080]]) {
+  await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-app-' + w)
+  if (!await tv.ev(`return document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#apk').getBoundingClientRect().bottom<=innerHeight&&[...document.querySelectorAll('.help code')].every(x=>x.scrollWidth<=x.clientWidth)&&document.querySelector('.help code').textContent===location.origin+'/app'`)) errors.push('La página de la app no entra en ' + w)
+}
+for (const [key, x] of [['ArrowRight', 'Volver'], ['ArrowLeft', 'Descargar la app']]) { await tv.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key }); if (!await tv.ev(`return document.activeElement.textContent==='${x}'`)) errors.push(`En la página de la app, ${key} no lleva a ${x}`) }
+await tv.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape' }); await tv.until(`location.pathname==='/tv'&&document.querySelector('#new')&&!${hidden}`, 'volver de la página de la app')
+await moving('la página de la app')
 const inApp = await page(base + '/tv', 960, 540, false, `window.SeisCostasApp={postMessage(){}}`)
 await inApp.until(`document.querySelector('#new')`, 'menú en la app'); if (await inApp.ev(`return !!document.querySelector('#get')`)) errors.push('La app ofrece descargarse a sí misma')
 // Ranking: entra completo en cada tamaño y Atrás vuelve al menú, con el foco donde estaba.
@@ -92,8 +103,7 @@ await tv.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowDown', code
 if (!await tv.ev(`return scrollY>100||document.documentElement.scrollHeight<=innerHeight`)) errors.push('Las flechas no avanzan en las instrucciones')
 await tv.ev(`document.querySelector('a.button').click()`)
 await tv.until(`location.pathname==='/tv'&&document.querySelector('#new')&&!${hidden}`, 'menú sin repetir la bienvenida')
-const at = () => tv.ev(`return document.querySelector('#scene video:not(.gone)')?.currentTime??null`), t0 = await at(); await sleep(500); const t1 = await at()
-if (t0 !== null && t1 !== null && !(t1 > t0)) errors.push('El video quedó congelado al volver de las instrucciones')
+await moving('las instrucciones')
 // Terminar una partida guardada desde el menú: pide confirmación, con el foco en la opción segura.
 await tv.click('Crear sala'); await tv.until(`document.querySelector('.url')`, 'sala'); await tv.click('Volver')
 await tv.until(`document.querySelector('#end0')`, 'terminar en el menú')

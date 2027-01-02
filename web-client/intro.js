@@ -47,6 +47,9 @@ function rest(v) {
   if (!still.matches) cycle = setTimeout(() => clip('regreso.mp4', () => clip('bienvenida.mp4', rest)), REST)
 }
 
+/** Al volver de otra página, el navegador puede recuperar esta tal como estaba pero con el video en pausa: sigue, mudo. */
+addEventListener('pageshow', e => { if (e.persisted) for (const v of videos()) if (v.paused && !v.ended) { v.muted = true; v.play().catch(() => {}) } })
+
 /** Muestra el fondo; la entrada corre una sola vez por carga de la página. */
 export function welcome() {
   root.classList.add('welcome')
