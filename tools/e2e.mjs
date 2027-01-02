@@ -57,8 +57,14 @@ if (!await tv.ev(`return document.activeElement.id==='new'&&!${hidden}`)) errors
 for (const [w, hh] of [[960, 540], [1280, 720], [1920, 1080]]) {
   await tv.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: hh, deviceScaleFactor: 1, mobile: false }); await sleep(150); await tv.shot('tv-menu-' + w)
   if (!await tv.ev(`const c=document.querySelector('.credit a').getBoundingClientRect();return document.querySelector('.credit a').href==='https://www.hdsoluciones.com.ar/'&&[...document.querySelectorAll('.join button')].every(b=>{const r=b.getBoundingClientRect();return r.right<=c.left||r.bottom<=c.top||r.left>=c.right})`)) errors.push('El crédito falta o se encima con un botón en ' + w)
-  if (!await tv.ev(`return [...document.querySelectorAll('.join h1,.join p,.join button')].every(x=>{const r=x.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})`)) errors.push('El menú de la TV no entra en ' + w)
+  if (!await tv.ev(`return [...document.querySelectorAll('.join h1,.join p,.join button,#get')].every(x=>{const r=x.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight})`)) errors.push('El menú de la TV no entra en ' + w)
 }
+// La app se ofrece en un navegador, sin tapar nada, y no dentro de la app.
+const getFree = () => tv.ev(`const g=document.querySelector('#get')?.getBoundingClientRect();return !!g&&[...document.querySelectorAll('.join button,.join .credit')].every(x=>{const r=x.getBoundingClientRect();return r.right<=g.left||g.right<=r.left||r.bottom<=g.top||g.bottom<=r.top})`)
+const apk = await fetch(await tv.ev(`return document.querySelector('#get')?.href`) ?? base)
+if (!await getFree() || !/android\.package/.test(apk.headers.get('content-type')) || (await apk.arrayBuffer()).byteLength < 1e6) errors.push('No se puede bajar la app desde la TV')
+const inApp = await page(base + '/tv', 960, 540, false, `window.SeisCostasApp={postMessage(){}}`)
+await inApp.until(`document.querySelector('#new')`, 'menú en la app'); if (await inApp.ev(`return !!document.querySelector('#get')`)) errors.push('La app ofrece descargarse a sí misma')
 // Ranking: entra completo en cada tamaño y Atrás vuelve al menú, con el foco donde estaba.
 /** Mientras se ve un clip, el primer toque lo saltea en vez de apretar el botón. */
 const noClip = () => tv.until(`!document.querySelector('#fx .clip,#fx .roll')`, 'fin del clip') // después de los dados puede venir el de la Bruma
@@ -91,11 +97,11 @@ if (t0 !== null && t1 !== null && !(t1 > t0)) errors.push('El video quedó conge
 // Terminar una partida guardada desde el menú: pide confirmación, con el foco en la opción segura.
 await tv.click('Crear sala'); await tv.until(`document.querySelector('.url')`, 'sala'); await tv.click('Volver')
 await tv.until(`document.querySelector('#end0')`, 'terminar en el menú')
-for (const [key, id] of [['ArrowDown', 'new'], ['ArrowRight', 'ranking'], ['ArrowRight', 'help'], ['ArrowUp', 'g'], ['ArrowRight', 'end0'], ['ArrowLeft', 'g']]) {
+for (const [key, id] of [['ArrowDown', 'new'], ['ArrowRight', 'ranking'], ['ArrowRight', 'help'], ['ArrowRight', 'get'], ['ArrowLeft', 'end0'], ['ArrowDown', 'help'], ['ArrowUp', 'g'], ['ArrowRight', 'end0'], ['ArrowLeft', 'g']]) {
   await tv.cdp('Input.dispatchKeyEvent', { type: 'keyDown', key, code: key })
   if (!await tv.ev(`return document.activeElement.id.startsWith('${id}')`)) errors.push(`En el menú, ${key} no lleva a ${id}`)
 }
- await tv.shot('tv-menu-guardada'); await tv.click('Terminar')
+ await tv.shot('tv-menu-guardada'); if (!await getFree()) errors.push('El enlace de la app tapa el menú'); await tv.click('Terminar')
 await tv.until(`document.activeElement.id==='keep'`, 'confirmación'); await tv.shot('tv-terminar-menu'); await tv.click('No, volver')
 await tv.until(`document.querySelector('#end0')`, 'volver sin terminar'); await tv.click('Terminar'); await tv.click('Sí, terminar')
 await tv.until(`document.querySelector('#new')&&!document.querySelector('#end0')`, 'menú sin la partida terminada')

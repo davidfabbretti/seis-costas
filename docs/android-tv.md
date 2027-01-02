@@ -40,7 +40,8 @@ adb connect <IP de la TV>:5555 && adb install -r android-tv/app/build/outputs/ap
 - Se instala directo, sin Google Play. Sirve desde Android 6 (`minSdk 23`), en Android TV, Google TV y Fire TV.
 - La dirección que aparece escrita la primera vez es `https://seiscostas.aplicativos.com.ar`. Para compilar con otra: `-Pservidor=http://192.168.0.10:8090`.
 - **Firma:** `android-tv/firma.jks` y `android-tv/firma.properties` no van al repositorio. Hay que guardar una copia: sin ellos, para actualizar la app hay que desinstalarla antes. Sin esos archivos la compilación sale sin firmar y no se puede instalar.
-- Al publicar una versión nueva, subir `versionCode` en `android-tv/app/build.gradle.kts`.
+- Al publicar una versión nueva, subir `versionCode` en `android-tv/app/build.gradle.kts` y copiar el archivo firmado a `web-client/seis-costas-tv.apk`.
+- **Descarga:** el menú y el emparejamiento de `/tv` ofrecen ese archivo con un enlace. Se muestra solo en un navegador: dentro de la app existe `window.SeisCostasApp` y no aparece.
 - El ícono y el banner salen de `web-client/faros.jpg`.
 
 Fuentes consultadas el 2026-12-30 en developer.android.com: puente de WebView, primeros pasos y lista de publicación de TV, configuración de seguridad de red y pantalla encendida.

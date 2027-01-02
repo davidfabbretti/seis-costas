@@ -105,6 +105,7 @@ a.button { display: grid; place-items: center; min-height: 48px; padding: .5rem 
 #awake { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; opacity: .01; pointer-events: none; }
 .credit { text-align: center; color: var(--soft); font-size: .85em; margin-top: 1em; } .credit a { color: inherit; font-weight: 700; display: inline-block; padding: .5em .2em; } .credit a:hover, .credit a:focus-visible { color: var(--amber); }
 .tv .join .credit { position: absolute; right: 2vw; bottom: 3vh; margin: 0; font-size: .95em; text-shadow: 0 0 .5em #071A25; } .tv .choices, .tv .ask { max-width: 74%; }
+.get { position: absolute; right: 2vw; bottom: calc(3vh + 2.6em); display: flex; align-items: center; gap: .4em; padding: .5em .2em; color: var(--text); font-size: .95em; font-weight: 700; text-shadow: 0 0 .5em #071A25; } .get:hover, .get:focus-visible { color: var(--amber); }
 
 /* Presentación de HD Soluciones: se va sola aunque falle el JavaScript. intro.js usa el tiempo de hd-out. */
 #hd { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; background: radial-gradient(circle at 50% 42%, #123A4A, #071A25 60%); animation: hd-out .7s 2.6s both; }

@@ -15,9 +15,12 @@ const board = createBoard('Tablero de la partida')
 const btn = (label, f, cls = '', id) => h('button', { class: cls, onclick: f, id }, label)
 const ICONS = {
   play: 'M7 4.5v15l12-7.5z', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6L6 18',
+  down: 'M12 4v11M7 10.500l5 5 5-5M5 20h14',
   list: 'M4 6h16M4 12h16M4 18h16', podium: 'M9 20V6h6v14M9 11H3v9h18v-6h-6', robot: 'M12 3v4M5 7h14v12H5zM9.500 11.500v1.500M14.500 11.500v1.500M9.500 16h5M2 11v4M22 11v4', help: 'M12 6.5C10 5 7 4.500 3 5v13.500c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500V20',
 }
 const icon = k => s('svg', { class: 'ico', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, s('path', { d: ICONS[k] }))
+/** Solo en un navegador: la app de Android TV se anuncia con ese objeto (docs/android-tv.md). */
+const getApp = () => !window.SeisCostasApp && h('a', { class: 'get', id: 'get', href: '/assets/seis-costas-tv.apk', download: 'seis-costas-tv.apk' }, icon('down'), 'Descargar la app para Android TV')
 const focus = () => app.querySelector('button.main, input, button')?.focus()
 
 document.body.addEventListener('intro-end', focus)
@@ -30,7 +33,7 @@ function pair(error) {
       e.preventDefault()
       try { token = (await api('/api/tv/pair', { code: code.value })).tvToken; storage.set(KEY, token); home() } catch (x) { pair(x.message) }
     },
-  }, h('header', {}, h('h1', {}, 'Seis Costas')), h('div', { class: 'ask' }, h('label', { for: 'code' }, 'Código de emparejamiento del servidor'), code, h('button', { class: 'main' }, 'Emparejar'), h('p', { class: 'error', role: 'alert' }, error ?? '')), credit()))
+  }, h('header', {}, h('h1', {}, 'Seis Costas')), h('div', { class: 'ask' }, h('label', { for: 'code' }, 'Código de emparejamiento del servidor'), code, h('button', { class: 'main' }, 'Emparejar'), h('p', { class: 'error', role: 'alert' }, error ?? '')), getApp(), credit()))
   code.focus()
 }
 /** Menú. Se actualiza solo: las salas que abren otras pantallas aparecen para unirse. */
@@ -40,7 +43,7 @@ async function home() {
   let games, failed = false, all = false // all: se ve la lista completa de salas
   const go = body => async () => { try { game = await api('/api/games', body, token); start() } catch (x) { toast(x.message); if (x.status === 404) home() } }
   const who = g => g.names.filter(Boolean).join(', ') || (g.live ? 'nueva' : 'vacía')
-  const page = (...kids) => mount(app, h('div', { class: 'join' }, h('header', {}, h('h1', {}, 'Seis Costas'), h('p', {}, 'Cuatro familias de fareros, un archipiélago y la bruma')), h('div', { class: 'choices' }, kids), credit()))
+  const page = (...kids) => mount(app, h('div', { class: 'join' }, h('header', {}, h('h1', {}, 'Seis Costas'), h('p', {}, 'Cuatro familias de fareros, un archipiélago y la bruma')), h('div', { class: 'choices' }, kids), getApp(), credit()))
   const ask = g => {
     const back = undo = all ? rooms : list
     page(h('p', { role: 'alert' }, `¿Terminar la sala ${g.joinCode}${g.names.some(Boolean) ? ', de ' + who(g) : ', que está vacía'}? Queda sin ganador y no se puede reanudar.`), h('div', { class: 'saved' },
@@ -190,7 +193,7 @@ addEventListener('keydown', e => {
   const c = el => { const r = el.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r] }, a = c(from ?? app)
   // Primero lo que está justo enfrente, aunque no esté centrado; entre varios a igual distancia, el primero.
   const facing = (p, q) => d[0] ? p.top < q.bottom && q.top < p.bottom : p.left < q.right && q.left < p.right
-  const best = [...scope().querySelectorAll('button:not([disabled]), input')].filter(x => x !== from).map(x => { const b = c(x), dx = b[0] - a[0], dy = b[1] - a[1], f = Math.round(dx * d[0] + dy * d[1]); return [f, facing(a[2], b[2]) ? f : 1e5 + f + 2 * Math.abs(dx * d[1] + dy * d[0]), x] }).filter(x => x[0] > 4).sort((x, y) => x[1] - y[1])[0]
+  const best = [...scope().querySelectorAll('button:not([disabled]), input, a.get')].filter(x => x !== from).map(x => { const b = c(x), dx = b[0] - a[0], dy = b[1] - a[1], f = Math.round(dx * d[0] + dy * d[1]); return [f, facing(a[2], b[2]) ? f : 1e5 + f + 2 * Math.abs(dx * d[1] + dy * d[0]), x] }).filter(x => x[0] > 4).sort((x, y) => x[1] - y[1])[0]
   if (best) { best[2].focus(); e.preventDefault() }
 })
 token ? home() : pair()

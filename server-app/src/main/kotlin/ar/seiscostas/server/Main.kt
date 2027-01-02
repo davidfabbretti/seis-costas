@@ -210,6 +210,7 @@ private val ASSETS = mapOf(
     "travesia-ambar.mp4" to ContentType.Video.MP4, "travesia-magenta.mp4" to ContentType.Video.MP4, "travesia-turquesa.mp4" to ContentType.Video.MP4, "travesia-hueso.mp4" to ContentType.Video.MP4,
     "guardia-ambar.mp4" to ContentType.Video.MP4, "guardia-magenta.mp4" to ContentType.Video.MP4, "guardia-turquesa.mp4" to ContentType.Video.MP4, "guardia-hueso.mp4" to ContentType.Video.MP4,
     "vigia-ambar.mp4" to ContentType.Video.MP4, "vigia-magenta.mp4" to ContentType.Video.MP4, "vigia-turquesa.mp4" to ContentType.Video.MP4, "vigia-hueso.mp4" to ContentType.Video.MP4, "bruma.mp4" to ContentType.Video.MP4,
+    "seis-costas-tv.apk" to ContentType("application", "vnd.android.package-archive"),
 )
 
 /** Solo se sirven los archivos de la lista. */
